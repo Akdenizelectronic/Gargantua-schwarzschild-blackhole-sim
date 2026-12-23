@@ -1,0 +1,2346 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gargantua — Schwarzschild Kara Delik Simülasyonu</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #dfe5ef; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  canvas.drag { cursor: grabbing; }
+
+  .glass { background: rgba(10, 12, 18, 0.55); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+
+  #panel { position: fixed; top: 14px; left: 14px; width: 272px; padding: 12px 16px 12px; max-height: calc(100vh - 28px); overflow-y: auto;
+    font-size: 12px; user-select: none; transition: opacity .25s ease, transform .25s ease; }
+  #panel.hidden { opacity: 0; transform: translateX(-14px); pointer-events: none; }
+  .hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .title { font-weight: 700; letter-spacing: .22em; font-size: 12px; color: #ffd9a8; }
+  .sub { color: #8c96a8; font-size: 10.5px; flex: 1; }
+  .row { margin: 7px 0 2px; }
+  .row .lab { display: flex; justify-content: space-between; color: #b9c2d2; margin-bottom: 3px; }
+  .row .val { color: #ffe2b8; font-variant-numeric: tabular-nums; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,170,90,.55), rgba(140,170,255,.45)); }
+  input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,170,90,.55), rgba(140,170,255,.45)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -5px; border-radius: 50%; background: #fff3e0; box-shadow: 0 0 8px rgba(255,190,120,.8); border: none; }
+  input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: #fff3e0; box-shadow: 0 0 8px rgba(255,190,120,.8); border: none; }
+  .chk { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #b9c2d2; cursor: pointer; }
+  .chk input { accent-color: #ffb870; margin: 0; }
+  .info { margin-top: 8px; color: #8c96a8; font-size: 10.5px; line-height: 1.5; font-family: ui-monospace, Consolas, monospace; }
+  .hint { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07); color: #7d879a; font-size: 10.5px; line-height: 1.5; }
+
+  button { font: inherit; color: #e9edf5; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 7px; padding: 4px 9px; cursor: pointer; transition: background .15s; }
+  button:hover { background: rgba(255,255,255,0.16); }
+  #hideBtn { padding: 1px 7px; font-size: 12px; }
+  #showBtn { position: fixed; top: 14px; left: 14px; font-size: 16px; padding: 5px 11px; display: none; }
+  #showBtn.visible { display: block; }
+
+  #hud { position: fixed; top: 14px; right: 14px; padding: 6px 8px 6px 12px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; z-index: 5; }
+  #fps { font-family: ui-monospace, Consolas, monospace; color: #9fe3a6; min-width: 54px; }
+  #res { font-family: ui-monospace, Consolas, monospace; color: #7d879a; font-size: 10.5px; }
+  #hud button { font-size: 11.5px; padding: 3px 8px; }
+  #sndBtn.on { background: rgba(130, 200, 255, 0.18); border-color: rgba(150, 215, 255, 0.38); color: #dff2ff; }
+  #sndVol { width: 46px; height: 14px; margin: 0 2px 0 -2px; accent-color: #9ecfff; vertical-align: middle; }
+  .snd-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; color: #b9c2d2; font-size: 11.5px; }
+  .snd-seg { display: inline-flex; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); border-radius: 7px; padding: 2px; gap: 2px; }
+  .snd-seg button { border: none; background: transparent; padding: 2px 7px; font-size: 10.5px; color: #9aa6ba; border-radius: 5px; }
+  .snd-seg button.active { background: rgba(255, 195, 130, 0.22); color: #ffe8c8; }
+  #expBtn { background: rgba(255, 184, 108, 0.16); border-color: rgba(255, 200, 130, 0.35); color: #ffe4bc; }
+  #expBtn:hover { background: rgba(255, 184, 108, 0.28); }
+  #expBtn.running { background: rgba(255, 105, 90, 0.20); border-color: rgba(255, 130, 115, 0.42); color: #ffd0c8; }
+
+  #clockHud { position: fixed; top: 56px; right: 14px; width: 274px; padding: 10px 12px; font-size: 11.5px; user-select: none;
+    transition: opacity .22s ease, transform .22s ease; }
+  #clockHud.hidden { opacity: 0; transform: translateX(14px); pointer-events: none; }
+  .chdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .ctitle { font-weight: 700; letter-spacing: .14em; font-size: 10.5px; color: #b8d4ff; }
+  #hideClockBtn { padding: 0px 6px; font-size: 11px; }
+  #showClockBtn { position: fixed; top: 56px; right: 14px; font-size: 11.5px; padding: 4px 9px; display: none; }
+  #showClockBtn.visible { display: block; }
+  .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+  .cbox { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 5px 7px; }
+  .clab { font-size: 9.5px; color: #8c96a8; display: flex; align-items: center; gap: 5px; }
+  .cdot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .cval { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; margin-top: 2px; color: #eaf1ff; }
+  .cstats { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: #aeb8c9; padding: 2px 2px 0; }
+  .cstat { display: flex; justify-content: space-between; align-items: center; }
+  .cstat b { color: #ffd9a8; font-weight: 600; font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .tidal { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #aeb8c9; }
+  .trow { display: grid; grid-template-columns: 124px 1fr 28px; align-items: center; gap: 6px; }
+  .ttrack { height: 4px; border-radius: 3px; background: rgba(255,255,255,0.09); overflow: hidden; }
+  .tfill { height: 100%; width: 2%; border-radius: 3px; transition: width .12s linear; }
+  #barStretch { background: linear-gradient(90deg, #ffae6b, #ff5e48); }
+  #barSqueeze { background: linear-gradient(90deg, #74b8ff, #9c8cff); }
+  .tval { text-align: right; font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; color: #ffd9a8; }
+  .buoys { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07);
+    font-size: 10.5px; color: #9ea8ba; display: flex; flex-direction: column; gap: 3px; }
+  .buoys.hidden { display: none; }
+  .brow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .brow .bl { display: flex; align-items: center; gap: 5px; color: #cfd8e8; }
+  .brow .bf, .brow .bt { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 10px; }
+
+  #coneBox { position: fixed; bottom: 14px; right: 14px; width: 274px; padding: 9px 11px 9px; font-size: 11px; user-select: none;
+    display: none; }
+  #coneBox.visible { display: block; }
+  #coneCanvas { display: block; width: 252px; height: 158px; cursor: default; border-radius: 6px; margin-top: 4px; }
+  .cmeta { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: #ffd9a8; margin-top: 5px; }
+  .cdesc { font-size: 10px; color: #8c96a8; line-height: 1.4; margin-top: 3px; }
+  #closeConeBtn { padding: 0px 6px; font-size: 11px; }
+
+  #expCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; display: none; z-index: 3; }
+  #expCanvas.active { display: block; }
+  #expBar { position: fixed; top: 14px; left: 62px; padding: 6px 10px 6px 12px;
+    display: none; align-items: center; gap: 10px; font-size: 11.5px; z-index: 6; max-width: calc(100vw - 80px); }
+  #expBar.visible { display: flex; }
+  #expStep { color: #ffe2b8; font-weight: 600; white-space: nowrap; }
+  .epbar { width: 84px; height: 4px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; flex-shrink: 0; }
+  #expProg { height: 100%; width: 0%; background: linear-gradient(90deg, #7ec8ff, #ffbe70); border-radius: 3px; }
+  #expCancelBtn { font-size: 11px; padding: 3px 8px; background: rgba(255, 105, 90, 0.18); border-color: rgba(255, 130, 115, 0.35); color: #ffd4cc; }
+  #expCancelBtn:hover { background: rgba(255, 105, 90, 0.30); }
+
+  #expResult { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); width: 416px; max-width: calc(100vw - 28px);
+    padding: 14px 18px; display: none; flex-direction: column; gap: 8px; z-index: 6; user-select: none; }
+  #expResult.visible { display: flex; }
+  .erow { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: #cbd5e6; gap: 8px; }
+  .erow .el { display: flex; align-items: center; gap: 7px; }
+  .erow b { color: #fff0d6; font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .ersum { margin-top: 2px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.09); font-size: 12.5px; color: #ffe3b8; text-align: center; line-height: 1.45; }
+  .ernote { font-size: 10.5px; color: #96a2b6; text-align: center; line-height: 1.35; }
+  .erbtns { display: flex; justify-content: center; gap: 10px; margin-top: 4px; }
+  .erbtns button { padding: 6px 14px; font-size: 12px; }
+  #expReplayBtn { background: rgba(255, 184, 108, 0.20); border-color: rgba(255, 200, 130, 0.4); color: #ffebcc; }
+  #expReplayBtn:hover { background: rgba(255, 184, 108, 0.32); }
+
+  #err { position: fixed; inset: 0; display: none; padding: 30px; background: rgba(20,0,0,.92); color: #ffb3b3;
+    font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; overflow: auto; z-index: 10; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="panel" class="glass">
+  <div class="hdr">
+    <span class="title">GARGANTUA</span>
+    <span class="sub">Schwarzschild ışın izleme</span>
+    <button id="hideBtn" title="Paneli gizle (H)">✕</button>
+  </div>
+  <div id="sliders"></div>
+  <label class="chk"><input type="checkbox" id="autoRot"> Otomatik yörünge</label>
+  <label class="chk"><input type="checkbox" id="autoQ" checked> Uyarlanabilir çözünürlük</label>
+  <label class="chk"><input type="checkbox" id="showBuoys" checked> Yörünge zaman şamandıraları</label>
+  <label class="chk"><input type="checkbox" id="showCone"> Uzay hunisi ve ışık açısı (T)</label>
+  <div class="snd-row">
+    <span>Ses ortamı</span>
+    <div class="snd-seg">
+      <button type="button" id="sndModeCine" class="active">Sinematik</button>
+      <button type="button" id="sndModeVac">Vakum (Sessiz)</button>
+    </div>
+  </div>
+  <div class="info" id="info"></div>
+  <div class="hint">Sürükle: yörünge · Tekerlek / çimdik: yakınlaştır<br>H: panel · T: uzay hunisi · M: ses · Boşluk: duraklat · R: sıfırla</div>
+</div>
+<button id="showBtn" class="glass" title="Paneli göster (H)">☰</button>
+
+<div id="hud" class="glass">
+  <span id="fps">-- FPS</span><span id="res"></span>
+  <button id="sndBtn" title="Sesi aç/kapat (M)">🔇 Ses</button>
+  <input type="range" id="sndVol" min="0" max="1" step="0.02" value="0.7" title="Ses seviyesi">
+  <button id="expBtn" title="İkiz Kum Saati Yolculuğunu başlat">⏳ Kum Saati Deneyi</button>
+  <button id="pauseBtn" title="Duraklat (Boşluk)">❚❚ Duraklat</button>
+  <button id="resetBtn" title="Sıfırla (R)">↺ Sıfırla</button>
+</div>
+
+<canvas id="expCanvas"></canvas>
+<div id="expBar" class="glass">
+  <span id="expStep">1/3 · Başlangıç (Uzakta)</span>
+  <div class="epbar"><div id="expProg"></div></div>
+</div>
+<div id="expResult" class="glass">
+  <div class="erow"><span class="el"><span class="cdot" style="background:#74c7ff"></span>Dışarıdaki kum saati:</span><b id="resOuter">51 sn aktı · 9 sn kaldı</b></div>
+  <div class="erow"><span class="el"><span class="cdot" style="background:#ffbe6b"></span>Senin kum saatin:</span><b id="resInner">12 sn aktı · 48 sn kaldı</b></div>
+  <div class="ersum">Senin için kısa bir geziydi, dışarıda çok daha fazla zaman geçti.</div>
+  <div class="ernote" id="resNote">Sahne: ~18 sn izleme · En yakında gerçek hız %87 (farkı görmek için gösterim hızlandırıldı).</div>
+  <div class="erbtns">
+    <button id="expReplayBtn">↺ Tekrar İzle</button>
+    <button id="expFreeBtn">Serbest Mod</button>
+  </div>
+</div>
+
+<div id="clockHud" class="glass">
+  <div class="chdr">
+    <span class="ctitle">ZAMAN GENİŞLEMESİ</span>
+    <button id="hideClockBtn" title="Saat kutusunu gizle">✕</button>
+  </div>
+  <div class="cgrid">
+    <div class="cbox">
+      <div class="clab"><span class="cdot" id="dotCoord" style="background:#8ec5ff"></span>Dışarıdaki Saat</div>
+      <div class="cval" id="clkCoord">00:00.0</div>
+    </div>
+    <div class="cbox">
+      <div class="clab"><span class="cdot" id="dotProper" style="background:#ffd49a"></span>Senin Saatin</div>
+      <div class="cval" id="clkProper">00:00.0</div>
+    </div>
+  </div>
+  <div class="cstats">
+    <div class="cstat"><span>Zaman Hızı</span><b id="valFactor">%97 hızda</b></div>
+    <div class="cstat"><span>Kızıla Kayma</span><b id="valRedshift">%3.1</b></div>
+    <div class="cstat"><span>Saat Farkı</span><b id="valDelta">0.00 sn</b></div>
+  </div>
+  <div class="tidal">
+    <div class="trow"><span>↔ Uzama (çekiş)</span><div class="ttrack"><div class="tfill" id="barStretch"></div></div><span class="tval" id="valStretch">%1</span></div>
+    <div class="trow"><span>→← Sıkışma (yanlardan)</span><div class="ttrack"><div class="tfill" id="barSqueeze"></div></div><span class="tval" id="valSqueeze">%1</span></div>
+  </div>
+  <div class="buoys" id="buoyList"></div>
+</div>
+<button id="showClockBtn" class="glass" title="Saat kutusunu göster">⏱ Saatler</button>
+
+<div id="coneBox" class="glass">
+  <div class="chdr">
+    <span class="ctitle">UZAY HUNİSİ · IŞIK AÇISI</span>
+    <button id="closeConeBtn" title="Kapat (T)">✕</button>
+  </div>
+  <canvas id="coneCanvas" width="252" height="158"></canvas>
+  <div class="cmeta"><span id="coneAngle">Işık açısı: daralıyor</span><span id="coneSlope">±43°</span></div>
+  <div class="cdesc">Ufka yaklaştıkça zaman yavaşlar, ışık içeri kıvrılır.</div>
+</div>
+<div id="err"></div>
+
+<!-- ============================ SHADERS ============================ -->
+<script type="x-shader/x-vertex" id="vs">
+#version 300 es
+out vec2 vUv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="fs-scene">
+#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+
+uniform vec2  uRes;        // render target size (px)
+uniform vec3  uCamPos;     // world units
+uniform mat3  uCamBasis;   // columns: right, up, forward
+uniform float uTanHalf;    // tan(fov/2)
+uniform float uRs;         // Schwarzschild radius (world units) = 2M
+uniform float uLens;       // lensing strength multiplier (1 = GR)
+uniform float uSpin;       // disk speed multiplier
+uniform float uRing;       // photon ring brightness
+uniform float uTime;       // disk animation time
+uniform float uEscape;     // escape radius (in rs)
+uniform float uBuoys;      // 1 = orbital time buoys visible
+uniform vec3  uBuoyPos[3]; // buoy positions (in rs)
+uniform vec4  uBuoyCol[3]; // rgb: beacon color, a: radius (in rs)
+
+// All geometry inside the integrator is expressed in units of rs.
+#define RIN   3.0          // ISCO = 3 rs (6M)
+#define ROUT  14.0
+#define MAX_STEPS 300
+#define DISK_BRIGHT 2.4
+
+// ---------------------------------------------------------------- noise
+float hash13(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
+vec3 hash33(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
+}
+float vnoise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash13(i);
+  float b = hash13(i + vec3(1, 0, 0));
+  float c = hash13(i + vec3(0, 1, 0));
+  float d = hash13(i + vec3(1, 1, 0));
+  float e = hash13(i + vec3(0, 0, 1));
+  float g = hash13(i + vec3(1, 0, 1));
+  float h = hash13(i + vec3(0, 1, 1));
+  float k = hash13(i + vec3(1, 1, 1));
+  return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y),
+             mix(mix(e, g, f.x), mix(h, k, f.x), f.y), f.z);
+}
+const mat3 FBM_ROT = mat3(
+   0.393533,  0.718996,  0.572867,
+  -0.794968, -0.046801,  0.604844,
+   0.461691, -0.693437,  0.553161
+);
+float fbm(vec3 p, int oct) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 6; i++) {
+    if (i >= oct) break;
+    s += a * vnoise(p);
+    p = FBM_ROT * (p * 2.03) + vec3(1.7, 9.2, 3.1);
+    a *= 0.5;
+  }
+  return s;
+}
+
+// ------------------------------------------------- blackbody (Kelvin -> linear RGB)
+vec3 blackbody(float T) {
+  float t = clamp(T, 1000.0, 40000.0) * 0.01;
+  vec3 c;
+  if (t <= 66.0) {
+    c.r = 1.0;
+    c.g = clamp(0.39008157876 * log(t) - 0.63184144378, 0.0, 1.0);
+    c.b = t <= 19.0 ? 0.0 : clamp(0.54320678911 * log(t - 10.0) - 1.19625408914, 0.0, 1.0);
+  } else {
+    c.r = clamp(1.29293618606 * pow(t - 60.0, -0.1332047592), 0.0, 1.0);
+    c.g = clamp(1.12989086089 * pow(t - 60.0, -0.0755148492), 0.0, 1.0);
+    c.b = 1.0;
+  }
+  return pow(c, vec3(2.2));
+}
+
+// ---------------------------------------------------------- background sky
+const mat3 STAR_ROT1 = mat3(
+   0.357816,  0.155518, -0.920751,
+   0.175410,  0.957287,  0.229856,
+   0.917169, -0.243755,  0.315253
+);
+const mat3 STAR_ROT2 = mat3(
+   0.206503,  0.715990,  0.666870,
+   0.145431, -0.696450,  0.702714,
+   0.967577, -0.048129, -0.247947
+);
+const mat3 STAR_ROT3 = mat3(
+  -0.354979,  0.519759, -0.777072,
+   0.044036, -0.820986, -0.569248,
+  -0.933837, -0.236290,  0.268545
+);
+
+vec3 starLayer(vec3 d, float scale, float dens, float pix, mat3 rot, vec3 off) {
+  vec3 dr = rot * d;
+  vec3 p = dr * scale + off;
+  vec3 base = floor(p - 0.5);
+  float sig = clamp(pix * scale * 0.85, 0.035, 0.22);
+  float invSig2 = 1.0 / (sig * sig);
+  vec3 sum = vec3(0.0);
+  for (int z = 0; z <= 1; z++) {
+    for (int y = 0; y <= 1; y++) {
+      for (int x = 0; x <= 1; x++) {
+        vec3 id = base + vec3(float(x), float(y), float(z));
+        vec3 h = hash33(id);
+        if (h.x > dens) continue;
+        vec3 sp = id + 0.5 + (hash33(id + 19.19) - 0.5) * 0.5;
+        vec3 dv = p - sp;
+        float r3 = length(dv);
+        if (r3 >= 0.74) continue;
+        float win = smoothstep(0.74, 0.40, r3);       // C1-smooth fade before cell exits 2x2x2
+        vec3 dvp = dv - dr * dot(dv, dr);             // angular distance to the ray
+        float r2 = dot(dvp, dvp) * invSig2;
+        if (r2 > 14.0) continue;
+        float b = 0.12 + 7.0 * pow(h.y, 14.0);
+        vec3 c = blackbody(mix(2600.0, 15000.0, pow(h.z, 1.6)));
+        sum += c * b * exp(-r2) * win;
+      }
+    }
+  }
+  return sum;
+}
+
+vec3 background(vec3 d) {
+  vec3 bandN = normalize(vec3(0.5, 1.0, 0.08));
+  float bd = dot(d, bandN);
+  float band = exp(-bd * bd / 0.05);
+  float pix = 2.0 * uTanHalf / uRes.y;
+
+  vec3 col = vec3(0.0);
+  col += starLayer(d,  48.0, 0.05,               pix, STAR_ROT1, vec3( 13.37,  27.83, 41.19)) * 3.5;
+  col += starLayer(d, 115.0, 0.06 + 0.12 * band, pix, STAR_ROT2, vec3(-19.61,  31.47,  7.89)) * 1.4;
+  col += starLayer(d, 250.0, 0.05 + 0.30 * band, pix, STAR_ROT3, vec3( 53.29, -11.73, 23.41)) * 0.6;
+
+  // nebula + milky way band
+  float n1 = fbm(d * 2.2 + vec3(4.1, 1.3, 7.7), 5);
+  float n2 = fbm(d * 4.6 + vec3(-3.2, 8.1, 2.4), 4);
+  float dust = smoothstep(0.42, 0.72, fbm(d * 9.0 + 2.0, 4));
+  vec3 neb = vec3(0.32, 0.12, 0.52) * smoothstep(0.42, 0.85, n1)
+           + vec3(0.05, 0.20, 0.48) * smoothstep(0.48, 0.90, n2);
+  vec3 milky = vec3(0.60, 0.50, 0.40) * band * (0.25 + 0.75 * n2) * (1.0 - 0.85 * dust);
+  col += neb * 0.07 + milky * 0.09;
+  return col;
+}
+
+// ---------------------------------------------------------- accretion disk
+// Emitted colour/intensity seen by the camera: relativistic Doppler + gravitational redshift.
+vec3 diskEmission(vec3 q, vec3 d, float x) {
+  vec3 phiHat = vec3(q.z, 0.0, -q.x) / max(x, 1e-3);          // orbital direction
+  float beta = clamp(sqrt(0.5 / max(x - 1.0, 0.2)) * uSpin, 0.0, 0.94); // Kepler (static observer)
+  float gam = inversesqrt(1.0 - beta * beta);
+  // photon travels toward the camera along -d
+  float delta = 1.0 / (gam * (1.0 + beta * dot(phiHat, d)));
+  float grav = sqrt(max(1.0 - clamp(uLens, 0.0, 1.0) / x, 0.05));
+  float g = delta * grav;
+  float Te = 6500.0 * pow(RIN / x, 0.75);                     // T ~ r^-3/4
+  vec3 c = blackbody(Te * g);
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c /= max(lum, 0.08);                                        // luminance-normalized chromaticity
+  float I = pow(RIN / x, 1.8) * g * g * g * DISK_BRIGHT;      // I ~ g^3 beaming
+  I = I / (1.0 + I / 6.0);                                    // soft highlight rolloff
+  return c * I;
+}
+
+float diskLayer(float x, float phi, float t, float seed) {
+  float omega = 3.0 / (x * sqrt(x));                           // Keplerian Omega ~ r^-3/2
+  float a = phi + omega * t;
+  vec3 p = vec3(cos(a) * 2.8, sin(a) * 2.8, x * 1.7 + seed);
+  return fbm(p, 4);
+}
+
+float diskDensity(vec3 q, float x) {
+  float env = smoothstep(RIN * 0.95, RIN + 0.9, x) * (1.0 - smoothstep(ROUT * 0.5, ROUT, x));
+  if (env <= 0.0) return 0.0;
+  float phi = atan(q.z, q.x);
+  const float T = 24.0;                                        // two-phase flow (avoids infinite winding)
+  float t1 = mod(uTime, T);
+  float t2 = mod(uTime + 0.5 * T, T);
+  float w1 = 1.0 - abs(2.0 * t1 / T - 1.0);
+  float w2 = 1.0 - w1;
+  float n = w1 * diskLayer(x, phi, t1, 0.0) + w2 * diskLayer(x, phi, t2, 17.3);
+  n = (n - 0.47) / sqrt(w1 * w1 + w2 * w2) + 0.47;
+  float rings = 0.6 + 0.4 * sin(x * 8.0 + n * 7.0);
+  float dens = smoothstep(0.30, 0.80, n) * rings;
+  dens = mix(dens, 1.0, 0.12);
+  return dens * env;
+}
+
+// ------------------------------------------------------------------- main
+void main() {
+  vec2 uv = (2.0 * gl_FragCoord.xy - uRes) / uRes.y;
+  vec3 dir = normalize(uCamBasis * vec3(uv * uTanHalf, 1.0));
+
+  vec3 q = uCamPos / uRs;
+  vec3 v = dir;
+  vec3 Lm = cross(q, v);
+  float h2 = dot(Lm, Lm);                 // conserved angular momentum^2
+  float kAcc = -1.5 * uLens * h2;         // Schwarzschild null geodesic: a = -3/2 rs h^2 r_vec / r^5
+
+  float rr = length(q);
+  vec3 acc = kAcc * q / (rr * rr * rr * rr * rr);
+
+  vec3 col = vec3(0.0);
+  float A = 0.0;
+  float fogTau = 0.0;
+  bool captured = false;
+  bool escaped = false;
+  float rmin = rr;                        // closest approach (photon ring visibility)
+  float visMin = 1.0;
+
+  for (int i = 0; i < MAX_STEPS; i++) {
+    float xc = length(q.xz);
+    float H = 0.05 + 0.06 * xc;
+    float dt = clamp(0.03 * rr * sqrt(rr), 0.02, 2.0);
+    if (xc < ROUT * 1.15 && abs(q.y) < 3.0 * H) dt = min(dt, max(0.6 * H, 0.05));
+
+    // velocity Verlet (kick-drift-kick)
+    v += acc * (0.5 * dt);
+    vec3 qp = q;
+    q += v * dt;
+    rr = length(q);
+    acc = kAcc * q / (rr * rr * rr * rr * rr);
+    v += acc * (0.5 * dt);
+    vec3 d = normalize(v);
+
+    if (rr < rmin) { rmin = rr; visMin = 1.0 - A; }
+
+    if (rr < 1.0) { captured = true; break; }   // event horizon
+
+    // orbital time buoys (lensed glowing markers at 4.5, 8, 14 rs)
+    if (uBuoys > 0.5 && min(qp.y, q.y) < 2.0 && max(qp.y, q.y) > 0.30 && rr > 4.0 && rr < 14.8) {
+      vec3 seg = q - qp;
+      float segL2 = dot(seg, seg);
+      if (segL2 > 1e-8) {
+        float invL = inversesqrt(segL2);
+        float segL = segL2 * invL;
+        vec3 shat = seg * invL;
+        for (int b = 0; b < 3; b++) {
+          vec3 rel = uBuoyPos[b] - qp;
+          float sc = dot(rel, shat);
+          float rad = uBuoyCol[b].a;
+          float r3 = 3.2 * rad;
+          if (sc < -r3 || sc > segL + r3) continue;
+          float d2 = max(0.0, dot(rel, rel) - sc * sc);
+          if (d2 > 10.0 * rad * rad) continue;
+          float invR = 1.0 / rad;
+          float wCore = 0.5 * (tanh(1.128 * (segL - sc) * invR) - tanh(1.128 * (-sc) * invR));
+          float wHalo = 0.5 * (tanh(0.50 * (segL - sc) * invR) - tanh(0.50 * (-sc) * invR));
+          float core = exp(-d2 * invR * invR) * max(wCore, 0.0);
+          float halo = exp(-d2 * invR * invR * 0.22) * max(wHalo, 0.0);
+          float dOpt = core * 3.0 + halo * 0.22;
+          float da = 1.0 - exp(-dOpt);
+          vec3 bCol = mix(uBuoyCol[b].rgb, vec3(1.0), 0.45 * exp(-d2 * invR * invR * 2.5));
+          col += (1.0 - A) * bCol * (da * 2.8 + halo * 0.45);
+          A += (1.0 - A) * da;
+        }
+      }
+    }
+
+    // thin dense disk: equatorial plane crossing
+    if (qp.y * q.y < 0.0) {
+      float t = qp.y / (qp.y - q.y);
+      vec3 hp = mix(qp, q, t);
+      float x = length(hp.xz);
+      if (x > RIN * 0.95 && x < ROUT) {
+        float dens = diskDensity(hp, x);
+        if (dens > 0.002) {
+          vec3 e = diskEmission(hp, d, x) * mix(0.45, 1.15, dens);
+          float a = 1.0 - exp(-dens * 1.8 / max(abs(d.y), 0.28));
+          col += (1.0 - A) * e * a;
+          A += (1.0 - A) * a;
+        }
+      }
+    }
+
+    // volumetric hot corona around the disk (bounded optical depth across grazing paths)
+    float xc2 = length(q.xz);
+    if (xc2 > RIN * 0.9 && xc2 < ROUT) {
+      float H2 = 0.05 + 0.06 * xc2;
+      float hz = exp(-abs(q.y) / H2);
+      if (hz > 0.02) {
+        float env = smoothstep(RIN * 0.9, RIN + 1.2, xc2) * (1.0 - smoothstep(ROUT * 0.45, ROUT, xc2));
+        float dTau = hz * env * dt * 0.042 * mix(0.35, 1.0, abs(d.y));
+        float damp = exp(-fogTau * 3.5);
+        float da = (1.0 - exp(-dTau)) * damp;
+        col += (1.0 - A) * diskEmission(q, d, xc2) * da * 0.45;
+        A += (1.0 - A) * da * 0.35;
+        fogTau += dTau;
+      }
+    }
+
+    if (A > 0.995) break;
+    if (rr > uEscape && dot(q, v) > 0.0) { escaped = true; break; }
+  }
+
+  if (!captured && (escaped || rr > 4.0)) {
+    col += (1.0 - A) * background(normalize(v));
+  }
+
+  // Photon ring: rays whose impact parameter b is close to the critical value b_c
+  // wind around the photon sphere (r = 1.5 rs) and pile up light there.
+  if (uLens > 0.67) {
+    float k = uLens;
+    float rc = length(uCamPos) / uRs;
+    float ringVis = smoothstep(1.35 * k, 1.75 * k, rc);
+    float bc = inversesqrt(1.0 / (6.75 * k * k) + k / (rc * rc * rc)); // exact b_c for this integrator
+    float b = sqrt(h2);
+    float db = b - bc;
+    float ri = db >= 0.0 ? exp(-db / 0.03) + 0.07 * exp(-db / 0.35)
+                         : 0.6 * exp(db / 0.01);
+    // light in the ring comes from the disk -> it is Doppler-beamed too
+    float side = clamp(-Lm.y / max(b, 1e-4), -1.0, 1.0) * clamp(uSpin, 0.0, 1.5);
+    float boost = max(0.2, 1.0 + 0.65 * side);
+    vec3 ringCol = mix(vec3(1.0, 0.55, 0.28), vec3(1.0, 0.93, 0.85), clamp(0.5 + 0.5 * side, 0.0, 1.0));
+    col += ringCol * ri * boost * visMin * ringVis * uRing * 1.8;
+  }
+  outColor = vec4(col, 1.0);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="fs-down">
+#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 o;
+uniform sampler2D uSrc;
+uniform vec2 uTexel;
+uniform float uFirst;
+uniform float uThresh;
+uniform float uExposure;
+void main() {
+  vec3 c = texture(uSrc, vUv).rgb * 4.0;
+  c += texture(uSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2( 1.0, -1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2(-1.0,  1.0)).rgb;
+  c += texture(uSrc, vUv + uTexel * vec2( 1.0,  1.0)).rgb;
+  c *= 0.125;
+  if (uFirst > 0.5) {
+    c *= uExposure;
+    float br = max(c.r, max(c.g, c.b));
+    float knee = uThresh * 0.5;
+    float soft = clamp(br - uThresh + knee, 0.0, 2.0 * knee);
+    soft = soft * soft / (4.0 * knee + 1e-4);
+    c *= max(soft, br - uThresh) / max(br, 1e-4);
+    c = min(c, vec3(60.0));
+  }
+  o = vec4(c, 1.0);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="fs-up">
+#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 o;
+uniform sampler2D uSrc;
+uniform vec2 uTexel;
+void main() {
+  vec2 t = uTexel;
+  vec3 c = vec3(0.0);
+  c += texture(uSrc, vUv + vec2(-2.0 * t.x, 0.0)).rgb;
+  c += texture(uSrc, vUv + vec2( 2.0 * t.x, 0.0)).rgb;
+  c += texture(uSrc, vUv + vec2(0.0, -2.0 * t.y)).rgb;
+  c += texture(uSrc, vUv + vec2(0.0,  2.0 * t.y)).rgb;
+  c += texture(uSrc, vUv + vec2(-t.x, -t.y)).rgb * 2.0;
+  c += texture(uSrc, vUv + vec2( t.x, -t.y)).rgb * 2.0;
+  c += texture(uSrc, vUv + vec2(-t.x,  t.y)).rgb * 2.0;
+  c += texture(uSrc, vUv + vec2( t.x,  t.y)).rgb * 2.0;
+  o = vec4(c / 12.0, 1.0);
+}
+</script>
+
+<script type="x-shader/x-fragment" id="fs-comp">
+#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 o;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform sampler2D uStreak;
+uniform vec2 uStreakTexel;
+uniform float uBloomStr;
+uniform float uExposure;
+uniform float uTime;
+uniform vec2 uAspect;
+
+float acesScalar(float x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 tonemap(vec3 c) {
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  if (l <= 1e-5) return vec3(0.0);
+  float tl = acesScalar(l * 0.88);
+  vec3 col = c * (tl / l);
+  float mx = max(col.r, max(col.g, col.b));
+  if (mx > 1.0) {
+    float t = (mx - 1.0) / max(mx - tl, 1e-4);
+    col = mix(col, vec3(tl), t);
+  }
+  return clamp(col, 0.0, 1.0);
+}
+void main() {
+  vec3 c = texture(uScene, vUv).rgb * uExposure;
+  vec3 b = texture(uBloom, vUv).rgb;
+
+  // subtle anamorphic streak (from pre-upsample level)
+  vec3 s = vec3(0.0);
+  for (int i = -8; i <= 8; i++) {
+    float w = exp(-abs(float(i)) * 0.35);
+    s += texture(uStreak, vUv + vec2(float(i) * uStreakTexel.x * 1.6, 0.0)).rgb * w;
+  }
+  s /= 5.8;
+
+  c += (b * 0.065 + s * vec3(0.55, 0.72, 1.0) * 0.035) * uBloomStr;
+
+  vec2 p = (vUv - 0.5) * uAspect;
+  c *= 1.0 - 0.35 * dot(p, p);                 // vignette
+
+  c = tonemap(c);
+  c = pow(c, vec3(1.0 / 2.2));
+  float n = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453);
+  c += (n - 0.5) / 255.0;                      // dithering
+  o = vec4(c, 1.0);
+}
+</script>
+
+<!-- ============================== APP ============================== -->
+<script>
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const canvas = $('c');
+  const errBox = $('err');
+  const fail = msg => { errBox.textContent = msg; errBox.style.display = 'block'; };
+
+  const gl = canvas.getContext('webgl2', {
+    antialias: false, alpha: false, depth: false, stencil: false,
+    powerPreference: 'high-performance', preserveDrawingBuffer: false
+  });
+  if (!gl) { fail('Bu tarayıcı WebGL2 desteklemiyor.\nLütfen güncel bir Chrome, Edge veya Firefox kullanın.'); return; }
+
+  let hdr = !!gl.getExtension('EXT_color_buffer_float');
+
+  // ---------------------------------------------------------------- GL helpers
+  const src = id => $(id).textContent.trim();
+  function compile(type, code, name) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, code);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      throw new Error('Shader derleme hatası (' + name + '):\n' + gl.getShaderInfoLog(s));
+    }
+    return s;
+  }
+  let VS;
+  function program(fsId) {
+    const p = gl.createProgram();
+    gl.attachShader(p, VS);
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, src(fsId), fsId));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Program bağlama hatası (' + fsId + '):\n' + gl.getProgramInfoLog(p));
+    const cache = {};
+    return { p, u: n => (n in cache) ? cache[n] : (cache[n] = gl.getUniformLocation(p, n)) };
+  }
+
+  let P;
+  try {
+    VS = compile(gl.VERTEX_SHADER, src('vs'), 'vs');
+    P = { scene: program('fs-scene'), down: program('fs-down'), up: program('fs-up'), comp: program('fs-comp') };
+  } catch (e) { fail(e.message); return; }
+
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+
+  function createTarget(w, h) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, hdr ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!ok && hdr) { gl.deleteFramebuffer(fb); gl.deleteTexture(tex); hdr = false; return createTarget(w, h); }
+    return { tex, fb, w, h };
+  }
+  const freeTarget = t => { if (t) { gl.deleteFramebuffer(t.fb); gl.deleteTexture(t.tex); } };
+
+  // ---------------------------------------------------------------- parameters
+  const D2R = Math.PI / 180;
+  const SLIDERS = [
+    { id: 'mass',     label: 'Karadelik Kütlesi (M)',     min: 0.4, max: 2.5, step: 0.01, def: 1.0, fmt: v => v.toFixed(2) + '  (rs=' + (2 * v).toFixed(2) + ')' },
+    { id: 'spin',     label: 'Disk Hızı / Dönüşü',        min: 0,   max: 2,   step: 0.01, def: 1.0, fmt: v => '×' + v.toFixed(2) },
+    { id: 'tilt',     label: 'Kamera Eğimi',              min: -85, max: 85,  step: 0.5,  def: 6,   fmt: v => v.toFixed(1) + '°' },
+    { id: 'fov',      label: 'Görüş Alanı (FOV)',         min: 20,  max: 100, step: 1,    def: 55,  fmt: v => v.toFixed(0) + '°' },
+    { id: 'lens',     label: 'Merceklenme Şiddeti',       min: 0,   max: 2,   step: 0.01, def: 1.0, fmt: v => '×' + v.toFixed(2) },
+    { id: 'ring',     label: 'Foton Halkası Parlaklığı',  min: 0,   max: 3,   step: 0.01, def: 1.0, fmt: v => '×' + v.toFixed(2) },
+    { id: 'bloom',    label: 'Bloom / Parlama',           min: 0,   max: 2.5, step: 0.01, def: 1.0, fmt: v => '×' + v.toFixed(2) },
+    { id: 'exposure', label: 'Pozlama',                   min: 0.3, max: 3,   step: 0.01, def: 0.9, fmt: v => v.toFixed(2) }
+  ];
+  const DEF_CAM = { yaw: 0.0, pitch: 6 * D2R, dist: 34 };
+  const params = {};
+  const inputs = {}, vals = {};
+
+  const host = $('sliders');
+  for (const s of SLIDERS) {
+    params[s.id] = s.def;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<div class="lab"><span>${s.label}</span><span class="val"></span></div>
+      <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.def}">`;
+    host.appendChild(row);
+    const inp = row.querySelector('input'), val = row.querySelector('.val');
+    inputs[s.id] = inp; vals[s.id] = val;
+    val.textContent = s.fmt(s.def);
+    inp.addEventListener('input', () => {
+      const v = parseFloat(inp.value);
+      params[s.id] = v;
+      val.textContent = s.fmt(v);
+      if (s.id === 'tilt') tgt.pitch = v * D2R;
+    });
+    inp.addEventListener('keydown', e => e.stopPropagation());
+  }
+  function setSlider(id, v) {
+    const s = SLIDERS.find(x => x.id === id);
+    params[id] = v; inputs[id].value = v; vals[id].textContent = s.fmt(v);
+  }
+
+  const cur = { ...DEF_CAM }, tgt = { ...DEF_CAM };
+  const state = { paused: false, simTime: 0, gTime: 0, coordTime: 0, properTime: 0 };
+
+  // Orbital time buoys at 4.5 rs, 8 rs, 14 rs
+  const BUOY_DEFS = [
+    { name: 'İç Yörünge',   r: 4.5,  y: 0.70, phi0:  1.15, rad: 0.055 },
+    { name: 'Orta Yörünge', r: 8.0,  y: 1.05, phi0:  0.45, rad: 0.070 },
+    { name: 'Dış Yörünge',  r: 14.0, y: 1.50, phi0: -0.78, rad: 0.088 }
+  ];
+  const buoys = BUOY_DEFS.map(d => ({ ...d, phi: d.phi0, tau: 0, factor: 1, pulse: 0, rgb: [0.4, 0.8, 1] }));
+  const buoyPosArr = new Float32Array(9);
+  const buoyColArr = new Float32Array(12);
+  const FACTOR_MIN = 1e-4;
+
+  function buoyColor(oneMinusF) {
+    const t = Math.max(0, Math.min(1, (oneMinusF - 0.032) / 0.10));
+    let r, g, b;
+    if (t < 0.35) {
+      const u = t / 0.35;
+      r = 0.32 + (1.00 - 0.32) * u;
+      g = 0.78 + (0.74 - 0.78) * u;
+      b = 1.00 + (0.32 - 1.00) * u;
+    } else {
+      const u = (t - 0.35) / 0.65;
+      r = 1.00;
+      g = 0.74 + (0.20 - 0.74) * u;
+      b = 0.32 + (0.06 - 0.32) * u;
+    }
+    return [r, g, b];
+  }
+  const toCssRgb = c => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
+  function fmtClock(sec) {
+    const s = Math.max(0, sec);
+    const m = Math.floor(s / 60);
+    const rem = s - m * 60;
+    return String(m).padStart(2, '0') + ':' + rem.toFixed(1).padStart(4, '0');
+  }
+
+  // ---------------------------------------------------------------- sizing
+  const DPR_CAP = 1.5;
+  const MAX_SCENE_PIXELS = 2.4e6;
+  const LEVELS = 5;
+  let quality = 1.0, sceneScale = 1.0;
+  let scene = null, levels = [], streak = null;
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+    const cw = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const ch = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    sceneScale = Math.min(quality, Math.sqrt(MAX_SCENE_PIXELS / (cw * ch)), 1.0);
+    const sw = Math.max(1, Math.round(cw * sceneScale));
+    const sh = Math.max(1, Math.round(ch * sceneScale));
+    if (scene && scene.w === sw && scene.h === sh) return;
+    freeTarget(scene); levels.forEach(freeTarget); levels = []; freeTarget(streak);
+    scene = createTarget(sw, sh);
+    let w = sw, h = sh;
+    for (let i = 0; i < LEVELS; i++) {
+      w = Math.max(1, w >> 1); h = Math.max(1, h >> 1);
+      levels.push(createTarget(w, h));
+    }
+    streak = createTarget(levels[3].w, levels[3].h);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------------------------------------------------------------- input
+  const pointers = new Map();
+  let pinchDist = 0;
+  const clampPitch = p => Math.max(-85 * D2R, Math.min(85 * D2R, p));
+  const syncTilt = () => setSlider('tilt', Math.round(tgt.pitch / D2R * 2) / 2);
+
+  canvas.addEventListener('pointerdown', e => {
+    if (exp.active) return;
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.classList.add('drag');
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (exp.active) return;
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pointers.size === 1) {
+      const k = 0.005 * (params.fov / 55);
+      tgt.yaw -= dx * k;
+      tgt.pitch = clampPitch(tgt.pitch + dy * k);
+      syncTilt();
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist > 0 && d > 0) tgt.dist *= pinchDist / d;
+      pinchDist = d;
+      clampDist();
+    }
+  });
+  const endPointer = e => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchDist = 0;
+    if (pointers.size === 0) canvas.classList.remove('drag');
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', e => {
+    if (exp.active) return;
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    tgt.dist *= Math.exp(dy * 0.0012);
+    clampDist();
+  }, { passive: false });
+
+  function clampDist() {
+    const rs = 2 * params.mass;
+    tgt.dist = Math.max(rs * 1.12, Math.min(220, tgt.dist));
+  }
+
+  // URL parameters: ?yaw=deg&tilt=deg&dist=units
+  (() => {
+    const qs = new URLSearchParams(window.location.search);
+    const num = k => {
+      const raw = qs.get(k);
+      if (raw === null || raw.trim() === '') return NaN;
+      const v = Number(raw);
+      return Number.isFinite(v) ? v : NaN;
+    };
+    const qYaw = num('yaw'), qTilt = num('tilt'), qDist = num('dist');
+    if (!Number.isNaN(qYaw)) cur.yaw = tgt.yaw = qYaw * D2R;
+    if (!Number.isNaN(qTilt)) {
+      cur.pitch = tgt.pitch = clampPitch(qTilt * D2R);
+      syncTilt();
+    }
+    if (!Number.isNaN(qDist)) {
+      tgt.dist = qDist;
+      clampDist();
+      cur.dist = tgt.dist;
+    }
+  })();
+
+  // panel / buttons
+  const panel = $('panel'), showBtn = $('showBtn');
+  const togglePanel = () => {
+    const hidden = panel.classList.toggle('hidden');
+    showBtn.classList.toggle('visible', hidden);
+  };
+  $('hideBtn').addEventListener('click', togglePanel);
+  showBtn.addEventListener('click', togglePanel);
+
+  // clock badge toggle
+  const clockHud = $('clockHud'), showClockBtn = $('showClockBtn');
+  const toggleClockHud = () => {
+    const hidden = clockHud.classList.toggle('hidden');
+    showClockBtn.classList.toggle('visible', hidden);
+  };
+  $('hideClockBtn').addEventListener('click', toggleClockHud);
+  showClockBtn.addEventListener('click', toggleClockHud);
+
+  // time cone / embedding diagram toggle
+  const coneBox = $('coneBox'), showConeChk = $('showCone'), showBuoysChk = $('showBuoys');
+  const coneCanvas = $('coneCanvas'), coneCtx = coneCanvas.getContext('2d');
+  const coneAngleEl = $('coneAngle'), coneSlopeEl = $('coneSlope');
+  let coneDpr = 0;
+  function setConeVisible(vis) {
+    coneBox.classList.toggle('visible', vis);
+    showConeChk.checked = vis;
+    if (vis) drawTimeCone();
+  }
+  showConeChk.addEventListener('change', () => setConeVisible(showConeChk.checked));
+  $('closeConeBtn').addEventListener('click', () => setConeVisible(false));
+  showBuoysChk.addEventListener('change', () => $('buoyList').classList.toggle('hidden', !showBuoysChk.checked));
+
+  const pauseBtn = $('pauseBtn');
+  const togglePause = () => {
+    state.paused = !state.paused;
+    pauseBtn.textContent = state.paused ? '▶ Devam' : '❚❚ Duraklat';
+    audio.syncMaster();
+  };
+  pauseBtn.addEventListener('click', e => { togglePause(); e.currentTarget.blur(); });
+
+  // ---------------------------------------------------------------- Procedural Web Audio Engine (zero external files)
+  const sndBtn = $('sndBtn'), sndVol = $('sndVol'), sndModeCine = $('sndModeCine'), sndModeVac = $('sndModeVac');
+  const audio = (() => {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ctx = null, suspendTimer = 0;
+    let master, comp, spaceBus, droneGain, droneLPF, droneBass, plasmaGain, plasmaLPF, plasmaSrc;
+    let osc1, osc2, osc3, lfo, lfoGain;
+    let tidalOsc1, tidalOsc2, tidalBPF, tidalGain;
+    let sandSrcL, sandSrcR, sandBPF_L, sandBPF_R, sandGainL, sandGainR;
+    let moveGain, moveBPF, buoyGain, buoyBPF, buoyPan;
+    let noiseBuf = null, sandBuf = null;
+    let enabled = false, vacuum = false, volume = parseFloat(sndVol.value) || 0.7;
+    let prevDist = cur.dist, moveSmooth = 0;
+    const buoyCool = [0, 0, 0], buoyPrevPan = [1, 1, 1];
+
+    function buildNoise(c) {
+      const len = c.sampleRate * 3;
+      const buf = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.996 * b0 + w * 0.055;
+          b1 = 0.960 * b1 + w * 0.085;
+          b2 = 0.780 * b2 + w * 0.110;
+          d[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2) * 0.9));
+        }
+      }
+      return buf;
+    }
+
+    function buildSandNoise(c) {
+      const len = c.sampleRate * 2;
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      let env = 0;
+      for (let i = 0; i < len; i++) {
+        // Sparse fine micro-grain impulses + gentle soft hiss for glass sand trickle
+        const grain = Math.random() < 0.032 ? (Math.random() * 2 - 1) * 0.75 : 0;
+        env = env * 0.52 + grain;
+        d[i] = Math.max(-1, Math.min(1, env + (Math.random() * 2 - 1) * 0.07));
+      }
+      return buf;
+    }
+
+    function ensureInit() {
+      if (ctx || !AC) return !!ctx;
+      ctx = new AC();
+      const t = ctx.currentTime;
+      noiseBuf = buildNoise(ctx);
+      sandBuf = buildSandNoise(ctx);
+
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-10, t);
+      comp.knee.setValueAtTime(14, t);
+      comp.ratio.setValueAtTime(4, t);
+      comp.attack.setValueAtTime(0.01, t);
+      comp.release.setValueAtTime(0.18, t);
+
+      master = ctx.createGain();
+      master.gain.setValueAtTime(0, t);
+      master.connect(comp);
+      comp.connect(ctx.destination);
+
+      spaceBus = ctx.createGain();
+      spaceBus.gain.setValueAtTime(1, t);
+      spaceBus.connect(master);
+
+      // 1) Deep Schwarzschild drone (32-95 Hz detuned oscillators -> LPF -> Bass shelf)
+      droneLPF = ctx.createBiquadFilter();
+      droneLPF.type = 'lowpass';
+      droneLPF.frequency.setValueAtTime(190, t);
+      droneLPF.Q.setValueAtTime(1.3, t);
+
+      droneBass = ctx.createBiquadFilter();
+      droneBass.type = 'lowshelf';
+      droneBass.frequency.setValueAtTime(85, t);
+      droneBass.gain.setValueAtTime(2.0, t);
+
+      droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(0.24, t);
+      droneLPF.connect(droneBass);
+      droneBass.connect(droneGain);
+      droneGain.connect(spaceBus);
+
+      osc1 = ctx.createOscillator(); osc1.type = 'sine';     osc1.frequency.setValueAtTime(36.7, t);
+      osc2 = ctx.createOscillator(); osc2.type = 'triangle'; osc2.frequency.setValueAtTime(55.0, t);
+      osc3 = ctx.createOscillator(); osc3.type = 'sine';     osc3.frequency.setValueAtTime(73.75, t);
+      const g1 = ctx.createGain(); g1.gain.setValueAtTime(0.55, t);
+      const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.22, t);
+      const g3 = ctx.createGain(); g3.gain.setValueAtTime(0.18, t);
+      osc1.connect(g1); g1.connect(droneLPF);
+      osc2.connect(g2); g2.connect(droneLPF);
+      osc3.connect(g3); g3.connect(droneLPF);
+
+      lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.setValueAtTime(0.085, t);
+      lfoGain = ctx.createGain(); lfoGain.gain.setValueAtTime(18, t);
+      lfo.connect(lfoGain); lfoGain.connect(droneLPF.frequency);
+
+      // 2) Accretion plasma / vacuum filtered noise bed
+      plasmaSrc = ctx.createBufferSource();
+      plasmaSrc.buffer = noiseBuf;
+      plasmaSrc.loop = true;
+      plasmaLPF = ctx.createBiquadFilter();
+      plasmaLPF.type = 'lowpass';
+      plasmaLPF.frequency.setValueAtTime(280, t);
+      plasmaLPF.Q.setValueAtTime(0.75, t);
+      plasmaGain = ctx.createGain();
+      plasmaGain.gain.setValueAtTime(0.16, t);
+      plasmaSrc.connect(plasmaLPF);
+      plasmaLPF.connect(plasmaGain);
+      plasmaGain.connect(spaceBus);
+
+      // 3) Camera radial movement whoosh
+      const moveSrc = ctx.createBufferSource();
+      moveSrc.buffer = noiseBuf;
+      moveSrc.loop = true;
+      moveBPF = ctx.createBiquadFilter();
+      moveBPF.type = 'bandpass';
+      moveBPF.frequency.setValueAtTime(140, t);
+      moveBPF.Q.setValueAtTime(1.05, t);
+      moveGain = ctx.createGain();
+      moveGain.gain.setValueAtTime(0, t);
+      moveSrc.connect(moveBPF);
+      moveBPF.connect(moveGain);
+      moveGain.connect(spaceBus);
+
+      // 4) Continuous Doppler buoy proximity shimmer (panned bandpass)
+      const buoySrc = ctx.createBufferSource();
+      buoySrc.buffer = noiseBuf;
+      buoySrc.loop = true;
+      buoyBPF = ctx.createBiquadFilter();
+      buoyBPF.type = 'bandpass';
+      buoyBPF.frequency.setValueAtTime(340, t);
+      buoyBPF.Q.setValueAtTime(3.2, t);
+      buoyGain = ctx.createGain();
+      buoyGain.gain.setValueAtTime(0, t);
+      buoyPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      buoySrc.connect(buoyBPF);
+      buoyBPF.connect(buoyGain);
+      if (buoyPan) { buoyGain.connect(buoyPan); buoyPan.connect(spaceBus); }
+      else buoyGain.connect(spaceBus);
+
+      // 5) Tidal tension layer (subtle sub-harmonic minor-second resonance ∝ M / r³)
+      tidalBPF = ctx.createBiquadFilter();
+      tidalBPF.type = 'bandpass';
+      tidalBPF.frequency.setValueAtTime(125, t);
+      tidalBPF.Q.setValueAtTime(2.5, t);
+      tidalGain = ctx.createGain();
+      tidalGain.gain.setValueAtTime(0, t);
+      tidalBPF.connect(tidalGain);
+      tidalGain.connect(spaceBus);
+
+      tidalOsc1 = ctx.createOscillator(); tidalOsc1.type = 'sine';     tidalOsc1.frequency.setValueAtTime(49.0, t);
+      tidalOsc2 = ctx.createOscillator(); tidalOsc2.type = 'triangle'; tidalOsc2.frequency.setValueAtTime(51.91, t);
+      const tg1 = ctx.createGain(); tg1.gain.setValueAtTime(0.6, t);
+      const tg2 = ctx.createGain(); tg2.gain.setValueAtTime(0.4, t);
+      tidalOsc1.connect(tg1); tg1.connect(tidalBPF);
+      tidalOsc2.connect(tg2); tg2.connect(tidalBPF);
+
+      // 6) Twin Hourglass fine sand-flow texture (dual panned highpass + bandpass micro-grains)
+      const makeSandVoice = (hpHz, bpHz, q, panPos) => {
+        const s = ctx.createBufferSource();
+        s.buffer = sandBuf;
+        s.loop = true;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.setValueAtTime(hpHz, t);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.setValueAtTime(bpHz, t); bp.Q.setValueAtTime(q, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t);
+        s.connect(hp); hp.connect(bp); bp.connect(g);
+        if (ctx.createStereoPanner) {
+          const p = ctx.createStereoPanner();
+          p.pan.setValueAtTime(panPos, t);
+          g.connect(p); p.connect(spaceBus);
+        } else g.connect(spaceBus);
+        return { s, bp, g };
+      };
+      const vL = makeSandVoice(2400, 4200, 2.2, -0.38);
+      const vR = makeSandVoice(2100, 3400, 2.4,  0.38);
+      sandSrcL = vL.s; sandBPF_L = vL.bp; sandGainL = vL.g;
+      sandSrcR = vR.s; sandBPF_R = vR.bp; sandGainR = vR.g;
+
+      osc1.start(t); osc2.start(t); osc3.start(t); lfo.start(t);
+      tidalOsc1.start(t); tidalOsc2.start(t);
+      plasmaSrc.start(t); moveSrc.start(t); buoySrc.start(t);
+      sandSrcL.start(t, 0.0); sandSrcR.start(t, 0.73);
+      return true;
+    }
+
+    function syncMaster(tau = 0.08) {
+      if (!ctx) return;
+      clearTimeout(suspendTimer);
+      const t = ctx.currentTime;
+      const shouldPlay = enabled && !state.paused && volume > 0.001;
+      if (shouldPlay) {
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        master.gain.setTargetAtTime(volume, t, tau);
+        spaceBus.gain.setTargetAtTime(vacuum ? 0 : 1, t, 0.14);
+      } else {
+        master.gain.setTargetAtTime(0, t, 0.055);
+        suspendTimer = setTimeout(() => {
+          if (ctx && (!enabled || state.paused || volume <= 0.001) && ctx.state === 'running') {
+            ctx.suspend().catch(() => {});
+          }
+        }, 280);
+      }
+    }
+
+    function playBuoyPass(panVal, factor) {
+      if (!ctx || !enabled || vacuum || state.paused || ctx.state !== 'running') return;
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bpf = ctx.createBiquadFilter();
+      bpf.type = 'bandpass';
+      bpf.Q.setValueAtTime(3.4, t);
+      const fStart = (460 + factor * 140);
+      const fEnd = (170 + factor * 60);
+      bpf.frequency.setValueAtTime(fStart, t);
+      bpf.frequency.exponentialRampToValueAtTime(fEnd, t + 0.52);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.085, t + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.56);
+
+      src.connect(bpf); bpf.connect(g);
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner();
+        p.pan.setValueAtTime(Math.max(-0.9, Math.min(0.9, panVal - 0.18)), t);
+        p.pan.linearRampToValueAtTime(Math.max(-0.9, Math.min(0.9, panVal + 0.18)), t + 0.52);
+        g.connect(p); p.connect(spaceBus);
+      } else {
+        g.connect(spaceBus);
+      }
+      src.start(t, Math.random() * 1.5, 0.6);
+    }
+
+    function playFlip(panVal) {
+      if (!ctx || !enabled || vacuum || state.paused) return;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(840, t);
+      osc.frequency.exponentialRampToValueAtTime(290, t + 0.055);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+      osc.connect(g);
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner();
+        p.pan.setValueAtTime(panVal, t);
+        g.connect(p); p.connect(master);
+      } else g.connect(master);
+      osc.start(t); osc.stop(t + 0.08);
+    }
+
+    function playArrivalChime() {
+      if (!ctx || !enabled || vacuum || state.paused) return;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const t = ctx.currentTime;
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.setValueAtTime(1700, t);
+      lpf.connect(master);
+      const notes = [293.66, 440.0, 587.33]; // D4, A4, D5 warm ethereal arrival
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 1 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, t + idx * 0.055);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t + idx * 0.055);
+        g.gain.linearRampToValueAtTime(0.065 / (1 + idx * 0.22), t + idx * 0.055 + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + idx * 0.055 + 2.3);
+        osc.connect(g); g.connect(lpf);
+        osc.start(t + idx * 0.055);
+        osc.stop(t + idx * 0.055 + 2.4);
+      });
+    }
+
+    function update(dt, rs, camFactor, tidalNorm, camPos, camRight, camFwd, tanHalf, aspect, isExpDone, isExpActive, leftRate, rightRate, leftSand, rightSand) {
+      if (!enabled || !ctx || state.paused) { prevDist = cur.dist; moveSmooth = 0; return; }
+      const t = ctx.currentTime;
+      const rRs = Math.max(1.05, cur.dist / rs);
+      const prox = Math.max(0, Math.min(1, (17.0 - rRs) / 13.5));
+      // Calibrated dive-band muffling (~3.8-4.8 rs) + free-mode full near-horizon vacuum hush (< 1.45 rs)
+      const diveDeep = 1 - sstep(3.8, 5.2, rRs);
+      const horizonHush = sstep(1.13, 1.45, rRs);
+      const resultDuck = isExpDone ? 0.36 : 1.0;
+
+      // Time-dilation pitch heaviness + black hole mass depth
+      const massPitch = Math.pow(1 / Math.max(params.mass, 0.4), 0.24);
+      const pitchMul = (0.68 + 0.32 * camFactor) * massPitch;
+      osc1.frequency.setTargetAtTime(36.7 * pitchMul, t, 0.12);
+      osc2.frequency.setTargetAtTime(55.0 * pitchMul, t, 0.12);
+      osc3.frequency.setTargetAtTime(73.75 * pitchMul, t, 0.12);
+      lfo.frequency.setTargetAtTime(0.05 + 0.05 * camFactor, t, 0.18);
+
+      // Proximity low-pass closing + dive-band deepening + sub-bass weight
+      const dCut = (215 - 118 * prox - 34 * diveDeep) * (0.45 + 0.55 * horizonHush);
+      const pCut = (320 - 180 * prox - 58 * diveDeep) * (0.35 + 0.65 * horizonHush);
+      droneLPF.frequency.setTargetAtTime(Math.max(42, dCut), t, 0.12);
+      droneBass.gain.setTargetAtTime(1.5 + 6.0 * prox + 2.2 * diveDeep, t, 0.14);
+      plasmaLPF.frequency.setTargetAtTime(Math.max(52, pCut), t, 0.12);
+      plasmaSrc.playbackRate.setTargetAtTime(0.45 + 0.55 * camFactor, t, 0.15);
+
+      const diveBedDuck = isExpActive && !isExpDone ? (1 - 0.32 * diveDeep) : 1.0;
+      const envGain = (0.20 + 0.12 * prox + 0.04 * diveDeep) * (0.18 + 0.82 * horizonHush) * resultDuck;
+      const bedGain = (0.13 + 0.07 * prox) * diveBedDuck * (0.12 + 0.88 * horizonHush) * resultDuck;
+      droneGain.gain.setTargetAtTime(envGain, t, 0.12);
+      plasmaGain.gain.setTargetAtTime(bedGain, t, 0.12);
+
+      // Tidal tension sub-harmonic resonance (tied to M / r³ normalized gradient)
+      const tidalAmt = Math.pow(Math.max(0, (tidalNorm - 0.06) / 0.94), 1.35);
+      const tidalG = vacuum ? 0 : tidalAmt * 0.072 * (0.25 + 0.75 * horizonHush) * resultDuck;
+      tidalGain.gain.setTargetAtTime(tidalG, t, 0.14);
+      tidalBPF.frequency.setTargetAtTime(105 + tidalAmt * 145, t, 0.14);
+      tidalOsc1.frequency.setTargetAtTime(49.0 * pitchMul, t, 0.14);
+      tidalOsc2.frequency.setTargetAtTime((51.91 + tidalAmt * 1.6) * pitchMul, t, 0.14);
+
+      // Twin Hourglass subtle micro-grain sand flow (left fast vs right slow, fades on result/vacuum)
+      const sandOn = isExpActive && !isExpDone && !vacuum;
+      const lFlow = sandOn && leftRate > 0.02 && leftSand < 59.8;
+      const rFlow = sandOn && rightRate > 0.02 && rightSand < 59.8;
+      const lClamp = Math.min(leftRate, 6.5);
+      sandGainL.gain.setTargetAtTime(lFlow ? (0.015 + lClamp * 0.0048) : 0, t, 0.09);
+      sandGainR.gain.setTargetAtTime(rFlow ? (0.014 * Math.min(1, rightRate)) : 0, t, 0.09);
+      if (lFlow) {
+        sandSrcL.playbackRate.setTargetAtTime(0.78 + lClamp * 0.22, t, 0.10);
+        sandBPF_L.frequency.setTargetAtTime(3800 + lClamp * 250, t, 0.10);
+      }
+      if (rFlow) {
+        sandSrcR.playbackRate.setTargetAtTime(0.50 + rightRate * 0.45, t, 0.10);
+        sandBPF_R.frequency.setTargetAtTime(3100 + rightRate * 420, t, 0.10);
+      }
+
+      // Camera radial velocity whoosh (dive / return / zoom)
+      const rawSpeed = Math.abs(cur.dist - prevDist) / Math.max(dt, 1e-3);
+      prevDist = cur.dist;
+      const normSpd = Math.min(1, rawSpeed / 22);
+      moveSmooth += (normSpd - moveSmooth) * (1 - Math.exp(-dt * 7));
+      const whooshG = (vacuum || isExpDone) ? 0 : moveSmooth * 0.16 * (0.35 + 0.65 * horizonHush);
+      moveGain.gain.setTargetAtTime(whooshG, t, 0.07);
+      moveBPF.frequency.setTargetAtTime(95 + moveSmooth * 175 + prox * 35, t, 0.08);
+
+      // Buoy proximity Doppler flyby layer
+      let bestProx = 0, bestPan = 0, bestFreq = 320;
+      const buoysAudible = showBuoysChk.checked && !vacuum && !isExpDone;
+      if (buoysAudible) {
+        const cx = camPos[0] / rs, cy = camPos[1] / rs, cz = camPos[2] / rs;
+        const hSpan = Math.max(0.2, tanHalf * aspect);
+        for (let i = 0; i < buoys.length; i++) {
+          buoyCool[i] = Math.max(0, buoyCool[i] - dt);
+          const b = buoys[i];
+          const bx = buoyPosArr[i * 3], by = buoyPosArr[i * 3 + 1], bz = buoyPosArr[i * 3 + 2];
+          const rx = bx - cx, ry = by - cy, rz = bz - cz;
+          const d = Math.hypot(rx, ry, rz) || 1e-4;
+          const fwd = (rx * camFwd[0] + ry * camFwd[1] + rz * camFwd[2]) / d;
+          const right = (rx * camRight[0] + ry * camRight[1] + rz * camRight[2]) / d;
+          const pan = Math.max(-0.92, Math.min(0.92, right / hSpan));
+
+          const omega = 3.0 / (b.r * Math.sqrt(b.r));
+          const spd = b.r * omega * b.factor * params.spin;
+          const vx = Math.sin(b.phi) * spd, vz = -Math.cos(b.phi) * spd;
+          const vRad = -(vx * rx + vz * rz) / d; // + approaching, - receding
+
+          const angW = Math.max(0, (fwd - 0.62) / 0.38);
+          const distW = Math.max(0, 1 - d / 24);
+          const score = angW * distW * Math.min(1, spd * 1.15);
+          if (score > bestProx) {
+            bestProx = score;
+            bestPan = pan;
+            bestFreq = Math.max(150, 290 + b.factor * 90 + vRad * 95);
+          }
+          // Trigger subtle Doppler pass-by whoosh when crossing front center
+          if (!isExpActive && buoyCool[i] <= 0 && fwd > 0.78 && d < 21 && spd > 0.12 &&
+              Math.sign(buoyPrevPan[i]) !== Math.sign(pan) && Math.abs(pan) < 0.35) {
+            playBuoyPass(pan, b.factor);
+            buoyCool[i] = 2.4;
+          }
+          buoyPrevPan[i] = pan;
+        }
+      }
+      buoyGain.gain.setTargetAtTime(bestProx * 0.085 * horizonHush, t, 0.09);
+      buoyBPF.frequency.setTargetAtTime(bestFreq, t, 0.09);
+      if (buoyPan) buoyPan.pan.setTargetAtTime(bestPan, t, 0.08);
+    }
+
+    function setEnabled(on) {
+      if (on && !ensureInit()) return;
+      enabled = on;
+      sndBtn.textContent = enabled ? '🔊 Ses' : '🔇 Ses';
+      sndBtn.classList.toggle('on', enabled);
+      prevDist = cur.dist;
+      moveSmooth = 0;
+      syncMaster(0.12);
+    }
+
+    function setVacuum(vac) {
+      vacuum = vac;
+      sndModeCine.classList.toggle('active', !vac);
+      sndModeVac.classList.toggle('active', vac);
+      if (ctx) syncMaster(0.14);
+    }
+
+    function setVolume(v) {
+      volume = Math.max(0, Math.min(1, v));
+      if (volume > 0 && !enabled && ctx) setEnabled(true);
+      else syncMaster(0.06);
+    }
+
+    function softReset() {
+      prevDist = cur.dist;
+      moveSmooth = 0;
+      if (ctx && enabled) {
+        const t = ctx.currentTime;
+        moveGain.gain.setTargetAtTime(0, t, 0.04);
+        buoyGain.gain.setTargetAtTime(0, t, 0.04);
+        tidalGain.gain.setTargetAtTime(0, t, 0.08);
+        sandGainL.gain.setTargetAtTime(0, t, 0.06);
+        sandGainR.gain.setTargetAtTime(0, t, 0.06);
+      }
+    }
+
+    return {
+      get enabled() { return enabled; },
+      toggle: () => setEnabled(!enabled),
+      setEnabled, setVacuum, setVolume, syncMaster, update,
+      playFlip, playArrivalChime, softReset
+    };
+  })();
+
+  sndBtn.addEventListener('click', e => { audio.toggle(); e.currentTarget.blur(); });
+  sndVol.addEventListener('input', () => {
+    const v = parseFloat(sndVol.value);
+    if (!audio.enabled && v > 0) audio.setEnabled(true);
+    audio.setVolume(v);
+  });
+  sndVol.addEventListener('keydown', e => e.stopPropagation());
+  sndModeCine.addEventListener('click', () => audio.setVacuum(false));
+  sndModeVac.addEventListener('click', () => audio.setVacuum(true));
+
+  // Twin Hourglass Journey (guided mode — 0 overhead when inactive)
+  const expBtn = $('expBtn'), expCanvas = $('expCanvas'), expCtx = expCanvas.getContext('2d');
+  const expBar = $('expBar'), expStepEl = $('expStep'), expProgEl = $('expProg');
+  const expResult = $('expResult'), resOuterEl = $('resOuter'), resInnerEl = $('resInner'), resNoteEl = $('resNote');
+  const EXP_TOTAL = 17.6; // ~18s journey (~10s near black hole)
+  const exp = {
+    active: false, t: 0, phase: 'idle',
+    leftSand: 0, rightSand: 0, leftRate: 0, rightRate: 0, minFactor: 1,
+    prevPanelHidden: false, prevClockHidden: false, prevConeOpen: false,
+    flipL: false, flipR: false,
+    w: 0, h: 0, dpr: 0, dirty: false
+  };
+  const sstep = (a, b, x) => {
+    const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+
+  function startExperiment() {
+    if (!exp.active) {
+      exp.prevPanelHidden = panel.classList.contains('hidden');
+      exp.prevClockHidden = clockHud.classList.contains('hidden');
+      exp.prevConeOpen = coneBox.classList.contains('visible');
+    }
+    // Cleanly reset camera, clocks, buoys, and disable auto-orbit / pause
+    for (const s of SLIDERS) setSlider(s.id, s.def);
+    Object.assign(cur, DEF_CAM);
+    Object.assign(tgt, DEF_CAM);
+    state.simTime = 0;
+    state.coordTime = 0;
+    state.properTime = 0;
+    for (const b of buoys) { b.phi = b.phi0; b.tau = 0; }
+    $('autoRot').checked = false;
+    if (state.paused) togglePause();
+
+    // Hide panels during guided journey for uncluttered cinematic view
+    panel.classList.add('hidden');
+    showBtn.classList.add('visible');
+    clockHud.classList.add('hidden');
+    showClockBtn.classList.remove('visible');
+    if (coneBox.classList.contains('visible')) setConeVisible(false);
+
+    exp.active = true;
+    exp.t = 0;
+    exp.phase = 'start';
+    exp.leftSand = 0;
+    exp.rightSand = 0;
+    exp.leftRate = 0;
+    exp.rightRate = 0;
+    exp.minFactor = 1;
+    exp.flipL = false;
+    exp.flipR = false;
+    exp.dirty = true;
+    audio.softReset();
+
+    expCanvas.classList.add('active');
+    expBar.classList.add('visible');
+    expResult.classList.remove('visible');
+    expBtn.textContent = '✕ İptal / Çık';
+    expBtn.classList.add('running');
+    expStepEl.textContent = '1/3 · Başlangıç (Uzakta)';
+    expProgEl.style.width = '0%';
+  }
+
+  function stopExperiment(restorePanel) {
+    if (!exp.active) return;
+    exp.active = false;
+    exp.phase = 'idle';
+    expCanvas.classList.remove('active');
+    expBar.classList.remove('visible');
+    expResult.classList.remove('visible');
+    expBtn.textContent = '⏳ Kum Saati Deneyi';
+    expBtn.classList.remove('running');
+    $('autoRot').checked = false;
+    setSlider('fov', 55);
+    syncTilt();
+    if (restorePanel && !exp.prevPanelHidden) {
+      panel.classList.remove('hidden');
+      showBtn.classList.remove('visible');
+    }
+    if (restorePanel) {
+      clockHud.classList.toggle('hidden', exp.prevClockHidden);
+      showClockBtn.classList.toggle('visible', exp.prevClockHidden);
+    }
+    if (restorePanel && exp.prevConeOpen) setConeVisible(true);
+    audio.softReset();
+  }
+
+  expBtn.addEventListener('click', e => {
+    if (exp.active) stopExperiment(true); else startExperiment();
+    e.currentTarget.blur();
+  });
+  $('expReplayBtn').addEventListener('click', () => startExperiment());
+  $('expFreeBtn').addEventListener('click', () => stopExperiment(true));
+
+  function drawHourglass(ctx, x, y, sc, rot, fracDrained, rgb, flowRate, title, note, timeSec) {
+    const fDrained = Math.max(0, Math.min(1, fracDrained));
+    const fillTop = 1 - fDrained;
+    const fillBot = fDrained;
+    const col = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    const colGlow = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.32)`;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle ambient aura behind glass
+    const aura = ctx.createRadialGradient(0, 0, 8 * sc, 0, 0, 74 * sc);
+    aura.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.14 + Math.min(flowRate, 5) * 0.03).toFixed(3)})`);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 74 * sc, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.scale(sc, sc);
+    ctx.rotate(rot);
+
+    // Hourglass interior bulb path
+    const bulbPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-25, -49);
+      ctx.lineTo(25, -49);
+      ctx.bezierCurveTo(25, -18, 4.5, -8, 3.2, 0);
+      ctx.bezierCurveTo(4.5, 8, 25, 18, 25, 49);
+      ctx.lineTo(-25, 49);
+      ctx.bezierCurveTo(-25, 18, -4.5, 8, -3.2, 0);
+      ctx.bezierCurveTo(-4.5, -8, -25, -18, -25, -49);
+      ctx.closePath();
+    };
+
+    // Subtle dark glass backing
+    bulbPath();
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.58)';
+    ctx.fill();
+
+    // Sand inside glass (clipped to interior)
+    ctx.save();
+    bulbPath();
+    ctx.clip();
+
+    // Top sand reservoir
+    if (fillTop > 0.004) {
+      const hTop = 45 * Math.pow(fillTop, 0.68);
+      const yTop = -2 - hTop;
+      const dip = flowRate > 0.02 ? Math.min(6, 2 + flowRate * 0.8) * Math.min(1, fillTop * 3) : 0;
+      const gTop = ctx.createLinearGradient(0, yTop, 0, 0);
+      gTop.addColorStop(0, `rgba(${Math.min(255, rgb[0] + 45)},${Math.min(255, rgb[1] + 45)},${Math.min(255, rgb[2] + 45)},0.95)`);
+      gTop.addColorStop(1, col);
+      ctx.fillStyle = gTop;
+      ctx.beginPath();
+      ctx.moveTo(-28, yTop);
+      ctx.quadraticCurveTo(0, yTop + dip, 28, yTop);
+      ctx.lineTo(28, 1);
+      ctx.lineTo(-28, 1);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Bottom sand mound
+    let yPeak = 49;
+    if (fillBot > 0.004) {
+      const hBot = 45 * Math.pow(fillBot, 0.72);
+      yPeak = 49 - hBot;
+      const gBot = ctx.createLinearGradient(0, yPeak, 0, 49);
+      gBot.addColorStop(0, `rgba(${Math.min(255, rgb[0] + 40)},${Math.min(255, rgb[1] + 40)},${Math.min(255, rgb[2] + 40)},0.96)`);
+      gBot.addColorStop(1, col);
+      ctx.fillStyle = gBot;
+      ctx.beginPath();
+      ctx.moveTo(-28, 51);
+      ctx.lineTo(-28, Math.min(49, yPeak + 14 * (1 - fillBot * 0.55)));
+      ctx.quadraticCurveTo(0, yPeak - 4, 28, Math.min(49, yPeak + 14 * (1 - fillBot * 0.55)));
+      ctx.lineTo(28, 51);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Falling sand stream & sparkling grains
+    if (flowRate > 0.02 && fillTop > 0.004 && Math.abs(Math.sin(rot)) < 0.35) {
+      const sw = 1.2 + Math.min(flowRate, 6) * 0.25;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = sw;
+      ctx.beginPath();
+      ctx.moveTo(0, -1);
+      ctx.lineTo(0, yPeak + 2);
+      ctx.stroke();
+
+      // Animated grains proportional to flow speed
+      const span = Math.max(4, yPeak);
+      const spd = 1.1 + flowRate * 1.35;
+      ctx.fillStyle = '#fff9ee';
+      for (let i = 0; i < 5; i++) {
+        const p = (timeSec * spd + i * 0.2) % 1;
+        const gy = p * span;
+        const gx = Math.sin(i * 11.7 + timeSec * 9) * 0.8;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 0.9 + sw * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Glass rim + specular highlight
+    bulbPath();
+    ctx.strokeStyle = 'rgba(225, 238, 255, 0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-19, -42);
+    ctx.bezierCurveTo(-19, -22, -8, -11, -6.5, -5);
+    ctx.moveTo(-19, 42);
+    ctx.bezierCurveTo(-19, 22, -8, 11, -6.5, 5);
+    ctx.stroke();
+
+    // Frame side rods & brushed end caps
+    ctx.strokeStyle = 'rgba(215, 200, 175, 0.45)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-29, -51); ctx.lineTo(-29, 51);
+    ctx.moveTo(29, -51);  ctx.lineTo(29, 51);
+    ctx.stroke();
+
+    for (const cy of [-53.5, 53.5]) {
+      ctx.fillStyle = 'rgba(34, 40, 56, 0.95)';
+      ctx.strokeStyle = 'rgba(230, 215, 190, 0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-33, cy - 4.5, 66, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Upright title & live counter pill below glass (with clear room below glove)
+    ctx.textAlign = 'center';
+    ctx.font = `600 ${Math.round(11.5 * Math.min(sc, 1.25))}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = '#eef4ff';
+    ctx.fillText(title, 0, 81 * sc);
+
+    const elapsed = Math.round(fDrained * 60);
+    const remain = 60 - elapsed;
+    ctx.font = `500 ${Math.round(10.5 * Math.min(sc, 1.2))}px ui-monospace, Consolas, monospace`;
+    ctx.fillStyle = col;
+    ctx.fillText(`${elapsed} sn aktı · ${remain} sn kaldı`, 0, 96 * sc);
+
+    // Optional speed badge above hourglass during dive
+    if (note) {
+      ctx.font = `600 ${Math.round(10.5 * Math.min(sc, 1.15))}px system-ui, -apple-system, sans-serif`;
+      const tw = ctx.measureText(note).width + 16;
+      const py = -74 * sc;
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.78)';
+      ctx.strokeStyle = colGlow;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-tw * 0.5, py - 11, tw, 20, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.fillText(note, 0, py + 3);
+    }
+
+    ctx.restore();
+  }
+
+  function drawAstronaut(ctx, cx, baseY, sc, alpha, glow, lhX, lhY, rhX, rhY) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const rim = `rgba(255, ${Math.round(220 - glow * 45)}, ${Math.round(180 - glow * 85)}, ${(0.52 + glow * 0.32).toFixed(2)})`;
+    const bodyFill = 'rgba(8, 12, 20, 0.88)';
+
+    // Arms reaching out to hold the two hourglasses
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const [hx, hy, dir] of [[lhX, lhY + 56 * sc, -1], [rhX, rhY + 56 * sc, 1]]) {
+      const shX = cx + dir * 42 * sc, shY = baseY - 122 * sc;
+      const elX = cx + dir * 92 * sc, elY = baseY - 68 * sc;
+      // Dark suit arm fill stroke
+      ctx.beginPath();
+      ctx.moveTo(shX, shY);
+      ctx.quadraticCurveTo(elX, elY, hx, hy);
+      ctx.strokeStyle = bodyFill;
+      ctx.lineWidth = 22 * sc;
+      ctx.stroke();
+      // Crisp silhouette rim outline
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(shX, shY - 9 * sc);
+      ctx.quadraticCurveTo(elX, elY - 9 * sc, hx, hy - 8 * sc);
+      ctx.moveTo(shX, shY + 10 * sc);
+      ctx.quadraticCurveTo(elX, elY + 11 * sc, hx, hy + 9 * sc);
+      ctx.stroke();
+      // Glove palm resting beneath hourglass
+      ctx.fillStyle = bodyFill;
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy + 2 * sc, 14 * sc, 7 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Torso silhouette
+    ctx.beginPath();
+    ctx.moveTo(cx - 56 * sc, baseY + 16 * sc);
+    ctx.lineTo(cx - 46 * sc, baseY - 118 * sc);
+    ctx.quadraticCurveTo(cx - 42 * sc, baseY - 140 * sc, cx - 22 * sc, baseY - 144 * sc);
+    ctx.lineTo(cx + 22 * sc, baseY - 144 * sc);
+    ctx.quadraticCurveTo(cx + 42 * sc, baseY - 140 * sc, cx + 46 * sc, baseY - 118 * sc);
+    ctx.lineTo(cx + 56 * sc, baseY + 16 * sc);
+    ctx.closePath();
+    ctx.fillStyle = bodyFill;
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Minimalist chest suit ring + pack lines
+    ctx.strokeStyle = 'rgba(200, 218, 245, 0.25)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(cx, baseY - 140 * sc, 26 * sc, 6 * sc, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(cx - 18 * sc, baseY - 114 * sc, 36 * sc, 26 * sc, 5 * sc);
+    ctx.stroke();
+
+    // Helmet
+    const hy = baseY - 178 * sc;
+    ctx.beginPath();
+    ctx.arc(cx, hy, 33 * sc, 0, Math.PI * 2);
+    ctx.fillStyle = bodyFill;
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Visor reflecting Gargantua's warm glow
+    const vg = ctx.createRadialGradient(cx, hy - 3 * sc, 3 * sc, cx, hy, 24 * sc);
+    vg.addColorStop(0, `rgba(255, 195, 125, ${(0.28 + glow * 0.35).toFixed(2)})`);
+    vg.addColorStop(0.55, 'rgba(38, 46, 72, 0.72)');
+    vg.addColorStop(1, 'rgba(10, 14, 24, 0.92)');
+    ctx.beginPath();
+    ctx.ellipse(cx, hy - 1 * sc, 23 * sc, 17 * sc, 0, 0, Math.PI * 2);
+    ctx.fillStyle = vg;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(220, 232, 255, 0.38)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
+    // Tiny Gargantua ring reflection inside visor
+    ctx.strokeStyle = `rgba(255, 210, 145, ${(0.45 + glow * 0.45).toFixed(2)})`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(cx, hy - 2 * sc, 6.5 * sc, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawHourglassScene(diveAmt) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth, H = window.innerHeight;
+    if (exp.w !== W || exp.h !== H || exp.dpr !== dpr) {
+      exp.w = W; exp.h = H; exp.dpr = dpr;
+      expCanvas.width = Math.round(W * dpr);
+      expCanvas.height = Math.round(H * dpr);
+    }
+    const ctx = expCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const sc = Math.max(0.66, Math.min(W / 900, H / 700, 1.15));
+    const cx = W * 0.5;
+    const bob = exp.phase === 'done' ? 0 : Math.sin(exp.t * 1.7) * 3.5 * sc;
+
+    // Fade in astronaut at start, morph smoothly to big side-by-side comparison at end
+    const introA = sstep(0.0, 0.65, exp.t);
+    const cmpMorph = sstep(16.4, 17.5, exp.t);
+    const astroAlpha = introA * (1 - cmpMorph);
+    const baseY = H - 14 * sc + cmpMorph * 70 * sc + bob;
+
+    // Astronaut hand positions vs centered comparison positions
+    const handSpread = Math.min(180 * sc, W * 0.27);
+    const lhX0 = cx - handSpread, lhY0 = baseY - 134 * sc;
+    const rhX0 = cx + handSpread, rhY0 = baseY - 134 * sc;
+
+    const cmpSpread = Math.min(138 * sc, W * 0.24);
+    const cmpY = Math.min(H * 0.41, H - 275);
+    const lhX = lhX0 + (cx - cmpSpread - lhX0) * cmpMorph;
+    const lhY = lhY0 + (cmpY - lhY0) * cmpMorph;
+    const rhX = rhX0 + (cx + cmpSpread - rhX0) * cmpMorph;
+    const rhY = rhY0 + (cmpY - rhY0) * cmpMorph;
+    const glassSc = sc * (0.94 + 0.42 * cmpMorph);
+
+    // 180-degree flip during Adım 1 (left leads slightly so it visibly starts first)
+    const rotLeft  = Math.PI * (1 - sstep(0.55, 1.25, exp.t));
+    const rotRight = Math.PI * (1 - sstep(0.75, 1.45, exp.t));
+
+    // Gentle backdrop vignette during final comparison so hourglasses pop cleanly
+    if (cmpMorph > 0.01) {
+      ctx.fillStyle = `rgba(4, 6, 12, ${(0.42 * cmpMorph).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    drawAstronaut(ctx, cx, baseY, sc, astroAlpha, diveAmt, lhX0, lhY0, rhX0, rhY0);
+
+    const fastNote = exp.leftRate > 1.7 && exp.phase !== 'done' ? '⚡ Gösterim hızlandırıldı' : '';
+    const slowNote = diveAmt > 0.35 && exp.phase !== 'done' ? 'Yavaş akıyor' : '';
+
+    ctx.save();
+    ctx.globalAlpha = introA;
+    drawHourglass(ctx, lhX, lhY, glassSc, rotLeft,  exp.leftSand / 60,  [116, 199, 255], exp.leftRate,  'Dışarıdaki Saat', fastNote, exp.t);
+    drawHourglass(ctx, rhX, rhY, glassSc, rotRight, exp.rightSand / 60, [255, 190, 107], exp.rightRate, 'Senin Saatin',    slowNote, exp.t);
+    ctx.restore();
+  }
+
+  function reset() {
+    if (exp.active) stopExperiment(true);
+    for (const s of SLIDERS) setSlider(s.id, s.def);
+    Object.assign(tgt, DEF_CAM);
+    state.simTime = 0;
+    state.coordTime = 0;
+    state.properTime = 0;
+    for (const b of buoys) { b.phi = b.phi0; b.tau = 0; }
+    $('autoRot').checked = false;
+    audio.softReset();
+  }
+  $('resetBtn').addEventListener('click', e => { reset(); e.currentTarget.blur(); });
+
+  window.addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') return;
+    if (e.code === 'Escape' && exp.active) { stopExperiment(true); return; }
+    if (e.code === 'KeyH') togglePanel();
+    else if (e.code === 'KeyT') setConeVisible(!coneBox.classList.contains('visible'));
+    else if (e.code === 'KeyM') audio.toggle();
+    else if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    else if (e.code === 'KeyR') reset();
+  });
+
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('WebGL bağlamı kaybedildi. Sayfayı yenileyin.'); });
+
+  // ---------------------------------------------------------------- render
+  const norm = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const basis = new Float32Array(9);
+  const lastCam = [0, 0, 34], lastRight = [1, 0, 0], lastFwd = [0, 0, -1];
+
+  function render() {
+    const rs = 2 * params.mass;
+    const cp = Math.cos(cur.pitch), sp = Math.sin(cur.pitch);
+    const cam = [cur.dist * cp * Math.sin(cur.yaw), cur.dist * sp, cur.dist * cp * Math.cos(cur.yaw)];
+    if (Math.abs(cam[1]) < 1e-3) cam[1] = 1e-3;
+    const f = norm([-cam[0], -cam[1], -cam[2]]);
+    const r = norm(cross(f, [0, 1, 0]));
+    const u = cross(r, f);
+    lastCam[0] = cam[0]; lastCam[1] = cam[1]; lastCam[2] = cam[2];
+    lastRight[0] = r[0]; lastRight[1] = r[1]; lastRight[2] = r[2];
+    lastFwd[0] = f[0]; lastFwd[1] = f[1]; lastFwd[2] = f[2];
+    basis.set([r[0], r[1], r[2], u[0], u[1], u[2], f[0], f[1], f[2]]);
+    const tanHalf = Math.tan(params.fov * D2R * 0.5);
+
+    // 1) ray-marched HDR scene
+    let S = P.scene;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fb);
+    gl.viewport(0, 0, scene.w, scene.h);
+    gl.useProgram(S.p);
+    gl.uniform2f(S.u('uRes'), scene.w, scene.h);
+    gl.uniform3f(S.u('uCamPos'), cam[0], cam[1], cam[2]);
+    gl.uniformMatrix3fv(S.u('uCamBasis'), false, basis);
+    gl.uniform1f(S.u('uTanHalf'), tanHalf);
+    gl.uniform1f(S.u('uRs'), rs);
+    gl.uniform1f(S.u('uLens'), params.lens);
+    gl.uniform1f(S.u('uSpin'), params.spin);
+    gl.uniform1f(S.u('uRing'), params.ring);
+    gl.uniform1f(S.u('uTime'), state.simTime);
+    gl.uniform1f(S.u('uEscape'), Math.max(cur.dist / rs * 1.02, 30));
+    gl.uniform1f(S.u('uBuoys'), showBuoysChk.checked ? 1 : 0);
+    gl.uniform3fv(S.u('uBuoyPos'), buoyPosArr);
+    gl.uniform4fv(S.u('uBuoyCol'), buoyColArr);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // 2) bloom: downsample chain (exposure applied before threshold)
+    S = P.down;
+    gl.useProgram(S.p);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(S.u('uSrc'), 0);
+    gl.uniform1f(S.u('uThresh'), 1.5);
+    gl.uniform1f(S.u('uExposure'), params.exposure);
+    let srcT = scene;
+    for (let i = 0; i < LEVELS; i++) {
+      const dst = levels[i];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
+      gl.viewport(0, 0, dst.w, dst.h);
+      gl.bindTexture(gl.TEXTURE_2D, srcT.tex);
+      gl.uniform2f(S.u('uTexel'), 1 / srcT.w, 1 / srcT.h);
+      gl.uniform1f(S.u('uFirst'), i === 0 ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      srcT = dst;
+    }
+    // capture pre-upsample level 3 for anamorphic streak
+    gl.bindFramebuffer(gl.FRAMEBUFFER, streak.fb);
+    gl.viewport(0, 0, streak.w, streak.h);
+    gl.bindTexture(gl.TEXTURE_2D, levels[2].tex);
+    gl.uniform2f(S.u('uTexel'), 1 / levels[2].w, 1 / levels[2].h);
+    gl.uniform1f(S.u('uFirst'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // 3) bloom: additive upsample chain
+    S = P.up;
+    gl.useProgram(S.p);
+    gl.uniform1i(S.u('uSrc'), 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = LEVELS - 1; i > 0; i--) {
+      const s = levels[i], d = levels[i - 1];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, d.fb);
+      gl.viewport(0, 0, d.w, d.h);
+      gl.bindTexture(gl.TEXTURE_2D, s.tex);
+      gl.uniform2f(S.u('uTexel'), 0.75 / s.w, 0.75 / s.h);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.disable(gl.BLEND);
+
+    // 4) composite + tonemap to screen
+    S = P.comp;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(S.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, levels[0].tex);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, streak.tex);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(S.u('uScene'), 0);
+    gl.uniform1i(S.u('uBloom'), 1);
+    gl.uniform1i(S.u('uStreak'), 2);
+    gl.uniform2f(S.u('uStreakTexel'), 1 / streak.w, 1 / streak.h);
+    gl.uniform1f(S.u('uBloomStr'), params.bloom);
+    gl.uniform1f(S.u('uExposure'), params.exposure);
+    gl.uniform1f(S.u('uTime'), state.gTime);
+    const asp = canvas.width / canvas.height;
+    gl.uniform2f(S.u('uAspect'), asp > 1 ? 1 : asp, asp > 1 ? 1 / asp : 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  // ---------------------------------------------------------------- loop
+  const fpsEl = $('fps'), resEl = $('res'), infoEl = $('info'), autoQ = $('autoQ'), autoRot = $('autoRot');
+  const clkCoordEl = $('clkCoord'), clkProperEl = $('clkProper'), dotCoordEl = $('dotCoord'), dotProperEl = $('dotProper');
+  const valFactorEl = $('valFactor'), valRedshiftEl = $('valRedshift'), valDeltaEl = $('valDelta'), buoyListEl = $('buoyList');
+  const barStretchEl = $('barStretch'), barSqueezeEl = $('barSqueeze'), valStretchEl = $('valStretch'), valSqueezeEl = $('valSqueeze');
+
+  // Build buoy legend rows once
+  const buoyRows = buoys.map(b => {
+    const row = document.createElement('div');
+    row.className = 'brow';
+    row.innerHTML = `<span class="bl"><span class="cdot"></span><span>${b.name}</span></span><span class="bf"></span><span class="bt"></span>`;
+    buoyListEl.appendChild(row);
+    return { dot: row.querySelector('.cdot'), f: row.querySelector('.bf'), t: row.querySelector('.bt') };
+  });
+
+  function drawTimeCone() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = 252, H = 158;
+    if (coneDpr !== dpr) {
+      coneDpr = dpr;
+      coneCanvas.width = Math.round(W * dpr);
+      coneCanvas.height = Math.round(H * dpr);
+    }
+    const ctx = coneCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const rs = 2 * params.mass;
+    const rRs = Math.max(1.0001, cur.dist / rs);
+    const rMax = Math.max(20, Math.min(48, rRs * 1.35));
+    const cx = W * 0.5;
+    const throatPx = 14;
+    const xSpan = W * 0.5 - 36 - throatPx;
+    const zMax = 2 * Math.sqrt(rMax - 1);
+    const yTop = 44, yBot = H - 20;
+    const mapX = (r, side) => cx + side * (throatPx + xSpan * Math.pow(Math.max(0, r - 1) / (rMax - 1), 0.62));
+    const mapY = r => yBot - (2 * Math.sqrt(Math.max(0, r - 1)) / zMax) * (yBot - yTop);
+
+    // Subtle background & event horizon column
+    ctx.fillStyle = 'rgba(6, 9, 16, 0.72)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+    ctx.fillRect(cx - throatPx, yTop - 24, throatPx * 2, yBot - yTop + 28);
+
+    // Flamm paraboloid embedding curve z = 2*sqrt(r - rs) (left & right branches)
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      const N = 64;
+      for (let i = 0; i <= N; i++) {
+        const u = i / N;
+        const r = 1 + (rMax - 1) * (u * u);
+        const x = mapX(r, side), y = mapY(r);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(130, 175, 255, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    // Horizon walls & labels (r = rs, 1.5 rs, 3 rs)
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(255, 110, 85, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - throatPx, yTop - 20); ctx.lineTo(cx - throatPx, yBot + 4);
+    ctx.moveTo(cx + throatPx, yTop - 20); ctx.lineTo(cx + throatPx, yBot + 4);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = '9px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255, 135, 110, 0.88)';
+    ctx.fillText('Ufuk', cx, yBot + 12);
+
+    for (const mark of [{ r: 1.5, txt: 'Halka', dy: 12, col: 'rgba(255,220,160,0.72)' }, { r: 3.0, txt: 'İç disk', dy: 11, col: 'rgba(255,175,100,0.62)' }]) {
+      const mx = mapX(mark.r, 1), my = mapY(mark.r);
+      ctx.fillStyle = mark.col;
+      ctx.fillRect(mx - 0.5, my - 3, 1, 6);
+      ctx.textAlign = 'left';
+      ctx.fillText(mark.txt, mx + 3, my + mark.dy);
+    }
+
+    // Buoy dots + delicate tidal geodesic-deviation arrows (only when buoys are enabled)
+    if (showBuoysChk.checked) {
+      const drawBiArrow = (x, y, ux, uy, halfLen, inward, stroke) => {
+        const x1 = x - ux * halfLen, y1 = y - uy * halfLen;
+        const x2 = x + ux * halfLen, y2 = y + uy * halfLen;
+        const ah = Math.min(2.6, halfLen * 0.48);
+        const px = -uy, py = ux;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 0.95;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        if (!inward) {
+          ctx.moveTo(x1 + ux * ah + px * ah * 0.65, y1 + uy * ah + py * ah * 0.65);
+          ctx.lineTo(x1, y1);
+          ctx.lineTo(x1 + ux * ah - px * ah * 0.65, y1 + uy * ah - py * ah * 0.65);
+          ctx.moveTo(x2 - ux * ah + px * ah * 0.65, y2 - uy * ah + py * ah * 0.65);
+          ctx.lineTo(x2, y2);
+          ctx.lineTo(x2 - ux * ah - px * ah * 0.65, y2 - uy * ah - py * ah * 0.65);
+        } else {
+          const inn = Math.min(halfLen * 0.45, 3.2);
+          const ix1 = x - ux * inn, iy1 = y - uy * inn;
+          const ix2 = x + ux * inn, iy2 = y + uy * inn;
+          ctx.moveTo(ix1 - ux * ah + px * ah * 0.65, iy1 - uy * ah + py * ah * 0.65);
+          ctx.lineTo(ix1, iy1);
+          ctx.lineTo(ix1 - ux * ah - px * ah * 0.65, iy1 - uy * ah - py * ah * 0.65);
+          ctx.moveTo(ix2 + ux * ah + px * ah * 0.65, iy2 + uy * ah + py * ah * 0.65);
+          ctx.lineTo(ix2, iy2);
+          ctx.lineTo(ix2 + ux * ah - px * ah * 0.65, iy2 + uy * ah - py * ah * 0.65);
+        }
+        ctx.stroke();
+      };
+
+      for (const b of buoys) {
+        if (b.r > rMax) continue;
+        const bx = mapX(b.r, -1), by = mapY(b.r);
+        // Local tangent along Flamm curve (radial stretch) and normal (lateral squeeze)
+        const dr = 0.15;
+        let tx = mapX(b.r + dr, -1) - mapX(Math.max(1.01, b.r - dr), -1);
+        let ty = mapY(b.r + dr) - mapY(Math.max(1.01, b.r - dr));
+        const tl = Math.hypot(tx, ty) || 1;
+        tx /= tl; ty /= tl;
+        const lenR = 2.6 + 8.6 * Math.pow(4.5 / b.r, 1.8);
+        const lenL = lenR * 0.52;
+        drawBiArrow(bx, by, tx, ty, lenR, false, 'rgba(255, 148, 108, 0.78)'); // radial stretch ↔
+        drawBiArrow(bx, by, -ty, tx, lenL, true, 'rgba(130, 198, 255, 0.72)'); // lateral squeeze →←
+
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.3 + b.pulse * 1.1, 0, Math.PI * 2);
+        ctx.fillStyle = toCssRgb(b.rgb);
+        ctx.fill();
+      }
+    }
+
+    // Camera position on right curve + narrowing Schwarzschild light cone (dr/dt = 1 - rs/r)
+    const rClamped = Math.min(rRs, rMax);
+    const camX = mapX(rClamped, 1), camY = mapY(rClamped);
+    const slope = Math.max(0, 1 - 1 / rRs); // dr/dt = factor^2
+    const halfDeg = Math.atan(slope) * 180 / Math.PI;
+    const coneH = 30;
+
+    // Flat-space 45° reference cone (dashed)
+    ctx.save();
+    ctx.setLineDash([2, 3]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(camX - coneH, camY - coneH);
+    ctx.lineTo(camX, camY);
+    ctx.lineTo(camX + coneH, camY - coneH);
+    ctx.stroke();
+    ctx.restore();
+
+    // Actual Schwarzschild light cone at camera r
+    const dx = coneH * slope;
+    const grad = ctx.createLinearGradient(camX, camY, camX, camY - coneH);
+    const coneTint = buoyColor(1 - Math.sqrt(slope));
+    grad.addColorStop(0, `rgba(${Math.round(coneTint[0]*255)},${Math.round(coneTint[1]*255)},${Math.round(coneTint[2]*255)},0.58)`);
+    grad.addColorStop(1, `rgba(${Math.round(coneTint[0]*255)},${Math.round(coneTint[1]*255)},${Math.round(coneTint[2]*255)},0.06)`);
+    ctx.beginPath();
+    ctx.moveTo(camX, camY);
+    ctx.lineTo(camX - dx, camY - coneH);
+    ctx.lineTo(camX + dx, camY - coneH);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.strokeStyle = toCssRgb(coneTint);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(camX - dx, camY - coneH);
+    ctx.lineTo(camX, camY);
+    ctx.lineTo(camX + dx, camY - coneH);
+    ctx.stroke();
+
+    // Time axis arrow (t)
+    ctx.strokeStyle = 'rgba(220, 232, 255, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(camX, camY); ctx.lineTo(camX, camY - coneH - 5);
+    ctx.stroke();
+
+    // Camera dot
+    ctx.beginPath();
+    ctx.arc(camX, camY, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff3e0';
+    ctx.fill();
+    ctx.strokeStyle = toCssRgb(coneTint);
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(180, 200, 230, 0.72)';
+    ctx.fillText('Uzay bükülmesi', 7, 13);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Uzaklık: ${rRs.toFixed(1)}× ufuk`, W - 7, 13);
+
+    const coneState = halfDeg >= 42 ? 'geniş' : halfDeg >= 30 ? 'daralıyor' : 'çok dar';
+    coneAngleEl.textContent = `Işık açısı: ${coneState}`;
+    coneSlopeEl.textContent = `±${Math.round(halfDeg)}°`;
+  }
+
+  let last = performance.now();
+  let fpsFrames = 0, fpsTime = 0, qFrames = 0, qTime = 0, goodSecs = 0, hudTime = 0;
+
+  function updateInfo() {
+    const rs = 2 * params.mass;
+    infoEl.innerHTML =
+      `Uzaklık: ${(cur.dist / rs).toFixed(1)}× ufuk · İç disk: 3×<br>` +
+      `Işık halkası: ${(1.5 * params.lens).toFixed(2)}× · Gölge: ${(2.598 * Math.sqrt(Math.max(params.lens, 0))).toFixed(2)}×<br>` +
+      `Çözünürlük: ${scene.w}×${scene.h} ${hdr ? '(HDR)' : ''}`;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+
+    const rs = 2 * params.mass;
+    let expDive = 0;
+    if (exp.active) {
+      if (!state.paused && exp.phase !== 'done') {
+        exp.t += dt;
+        expDive = sstep(3.0, 6.5, exp.t) * (1 - sstep(12.5, 16.4, exp.t));
+        const rRs = 17.0 * Math.pow(4.0 / 17.0, expDive);
+        tgt.dist = cur.dist = rRs * rs;
+        tgt.pitch = cur.pitch = (6 + 9 * expDive) * D2R;
+        tgt.yaw = cur.yaw = (28 * sstep(3.5, 10.5, exp.t) * (1 - sstep(11.5, 16.4, exp.t))) * D2R;
+        setSlider('fov', Math.round(55 + 37 * expDive));
+        syncTilt();
+
+        const fNow = Math.max(FACTOR_MIN, Math.sqrt(Math.max(0, 1 - 1 / rRs)));
+        if (fNow < exp.minFactor) exp.minFactor = fNow;
+        if (!exp.flipL && exp.t >= 0.55) { exp.flipL = true; audio.playFlip(-0.35); }
+        if (!exp.flipR && exp.t >= 0.75) { exp.flipR = true; audio.playFlip(0.35); }
+        if (exp.t >= 1.2 && exp.t < 16.4) {
+          const depth = Math.max(0, 1 - fNow);
+          const warp = 1 + 108 * Math.pow(depth, 1.65);
+          exp.leftRate = warp;
+          exp.rightRate = fNow * 0.92;
+          exp.leftSand = Math.min(60, exp.leftSand + dt * exp.leftRate);
+          exp.rightSand = Math.min(60, exp.rightSand + dt * exp.rightRate);
+        } else {
+          exp.leftRate = 0;
+          exp.rightRate = 0;
+        }
+
+        if (exp.t < 3.0) {
+          exp.phase = 'start';
+          expStepEl.textContent = '1/3 · Başlangıç (Uzakta)';
+        } else if (exp.t < 16.4) {
+          exp.phase = 'dive';
+          expStepEl.textContent = exp.t < 12.5 ? '2/3 · Karadeliğe Dalış' : '2/3 · Güvenli Uzaklığa Dönüş';
+        } else if (exp.t < EXP_TOTAL) {
+          exp.phase = 'compare';
+          expStepEl.textContent = '3/3 · Dönüş ve Karşılaştırma';
+        } else {
+          exp.t = EXP_TOTAL;
+          exp.phase = 'done';
+          exp.leftRate = 0;
+          exp.rightRate = 0;
+          setSlider('fov', 55);
+          Object.assign(cur, DEF_CAM);
+          Object.assign(tgt, DEF_CAM);
+          syncTilt();
+          expStepEl.textContent = '3/3 · Karşılaştırma Tamamlandı';
+          const lo = Math.round(exp.leftSand), ro = Math.round(exp.rightSand);
+          resOuterEl.textContent = `${lo} sn aktı · ${60 - lo} sn kaldı`;
+          resInnerEl.textContent = `${ro} sn aktı · ${60 - ro} sn kaldı`;
+          resNoteEl.textContent = `Sahne: ~${Math.round(EXP_TOTAL)} sn izleme · En yakında gerçek hız %${Math.round(exp.minFactor * 100)} (farkı görmek için gösterim hızlandırıldı).`;
+          expResult.classList.add('visible');
+          audio.playArrivalChime();
+        }
+        expProgEl.style.width = Math.min(100, (exp.t / EXP_TOTAL) * 100).toFixed(1) + '%';
+        exp.dirty = true;
+      } else if (exp.phase === 'done' && (exp.w !== window.innerWidth || exp.h !== window.innerHeight)) {
+        exp.dirty = true;
+      }
+    }
+
+    const camFactor = Math.max(FACTOR_MIN, Math.sqrt(Math.max(0, 1 - rs / Math.max(cur.dist, 1e-6))));
+
+    if (!state.paused) {
+      state.simTime += dt * params.spin;
+      if (!exp.active || exp.phase !== 'done') {
+        state.coordTime += dt;
+        state.properTime += dt * camFactor;
+      }
+      if (!exp.active && autoRot.checked) tgt.yaw += dt * 0.06;
+    }
+    state.gTime += dt;
+
+    // Update orbital time buoys (each advances at its own proper time τ_k)
+    const lensClamped = Math.min(Math.max(params.lens, 0), 1.95);
+    for (let i = 0; i < buoys.length; i++) {
+      const b = buoys[i];
+      b.factor = Math.max(FACTOR_MIN, Math.sqrt(Math.max(0, 1 - lensClamped / b.r)));
+      if (!state.paused) {
+        const dTau = dt * b.factor;
+        b.tau += dTau;
+        const omega = 3.0 / (b.r * Math.sqrt(b.r));
+        b.phi -= omega * dTau * params.spin;
+      }
+      const frac = b.tau * 0.85 - Math.floor(b.tau * 0.85);
+      b.pulse = Math.exp(-Math.pow(frac / 0.16, 2));
+      b.rgb = buoyColor(1 - b.factor);
+      const gain = 1.05 + 1.55 * b.pulse;
+      buoyPosArr[i * 3]     = b.r * Math.cos(b.phi);
+      buoyPosArr[i * 3 + 1] = b.y;
+      buoyPosArr[i * 3 + 2] = b.r * Math.sin(b.phi);
+      buoyColArr[i * 4]     = b.rgb[0] * gain;
+      buoyColArr[i * 4 + 1] = b.rgb[1] * gain;
+      buoyColArr[i * 4 + 2] = b.rgb[2] * gain;
+      buoyColArr[i * 4 + 3] = b.rad * (1 + 0.30 * b.pulse);
+    }
+
+    clampDist();
+    const k = 1 - Math.exp(-dt * 7);
+    cur.yaw += (tgt.yaw - cur.yaw) * k;
+    cur.pitch += (tgt.pitch - cur.pitch) * k;
+    cur.dist += (tgt.dist - cur.dist) * k;
+
+    render();
+    if (exp.active && exp.dirty) {
+      drawHourglassScene(expDive);
+      if (exp.phase === 'done') exp.dirty = false;
+    }
+
+    // Time dilation HUD + optional 2D cone diagram + procedural audio (~20 Hz update)
+    hudTime += dt;
+    if (hudTime >= 0.05) {
+      const hdt = hudTime;
+      hudTime = 0;
+      const redshiftPct = (1 / camFactor - 1) * 100;
+      const speedPct = camFactor * 100;
+      clkCoordEl.textContent = fmtClock(state.coordTime);
+      clkProperEl.textContent = fmtClock(state.properTime);
+      valFactorEl.textContent = `%${speedPct >= 99.5 ? speedPct.toFixed(1) : Math.round(speedPct)} hızda`;
+      valRedshiftEl.textContent = `%${redshiftPct < 10 ? redshiftPct.toFixed(1) : Math.round(redshiftPct)}`;
+      valDeltaEl.textContent = (state.coordTime - state.properTime).toFixed(2) + ' sn';
+
+      // Schwarzschild tidal gradient (∝ M / r³, exact 2:1 radial stretch vs lateral squeeze)
+      const rSafe = Math.max(cur.dist, rs * 1.05);
+      const tidalRaw = params.mass / (rSafe * rSafe * rSafe);
+      const tidalNorm = Math.max(0, Math.min(1, Math.log10(1 + tidalRaw / 3e-4) / Math.log10(1 + 0.09 / 3e-4)));
+      const stretchPct = Math.max(1, Math.round(tidalNorm * 100));
+      const squeezePct = Math.max(1, Math.round(tidalNorm * 50));
+      barStretchEl.style.width = stretchPct + '%';
+      barSqueezeEl.style.width = squeezePct + '%';
+      valStretchEl.textContent = '%' + stretchPct;
+      valSqueezeEl.textContent = '%' + squeezePct;
+
+      const cPulse = Math.exp(-Math.pow((state.coordTime * 0.85 % 1) / 0.16, 2));
+      const pPulse = Math.exp(-Math.pow((state.properTime * 0.85 % 1) / 0.16, 2));
+      dotCoordEl.style.opacity = (0.35 + 0.65 * cPulse).toFixed(2);
+      const pCol = buoyColor(1 - camFactor);
+      dotProperEl.style.background = toCssRgb(pCol);
+      dotProperEl.style.opacity = (0.35 + 0.65 * pPulse).toFixed(2);
+
+      if (showBuoysChk.checked) {
+        for (let i = 0; i < buoys.length; i++) {
+          const b = buoys[i], r = buoyRows[i];
+          r.dot.style.background = toCssRgb(b.rgb);
+          r.dot.style.opacity = (0.4 + 0.6 * b.pulse).toFixed(2);
+          r.f.textContent = `Zaman: %${Math.round(b.factor * 100)}`;
+          r.t.textContent = fmtClock(b.tau);
+        }
+      }
+      if (coneBox.classList.contains('visible')) drawTimeCone();
+      if (audio.enabled) {
+        audio.update(hdt, rs, camFactor, tidalNorm, lastCam, lastRight, lastFwd,
+          Math.tan(params.fov * D2R * 0.5), canvas.width / Math.max(1, canvas.height),
+          exp.active && exp.phase === 'done', exp.active,
+          exp.leftRate, exp.rightRate, exp.leftSand, exp.rightSand);
+      }
+    }
+
+    // FPS display
+    fpsFrames++; fpsTime += dt;
+    if (fpsTime >= 0.5) {
+      const fps = fpsFrames / fpsTime;
+      fpsEl.textContent = fps.toFixed(0) + ' FPS';
+      fpsEl.style.color = fps >= 50 ? '#9fe3a6' : fps >= 30 ? '#ffd27a' : '#ff8f8f';
+      resEl.textContent = Math.round(sceneScale * 100) + '%';
+      fpsFrames = 0; fpsTime = 0;
+      updateInfo();
+    }
+    // adaptive resolution
+    qFrames++; qTime += dt;
+    if (qTime >= 1.0) {
+      const fps = qFrames / qTime;
+      qFrames = 0; qTime = 0;
+      if (autoQ.checked) {
+        if (fps < 48 && quality > 0.5) { quality = Math.max(0.5, quality - 0.1); goodSecs = 0; resize(); }
+        else if (fps > 57 && quality < 1) { if (++goodSecs >= 3) { quality = Math.min(1, quality + 0.1); goodSecs = 0; resize(); } }
+        else goodSecs = 0;
+      } else if (quality !== 1) { quality = 1; resize(); }
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
